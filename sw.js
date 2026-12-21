@@ -1,4 +1,4 @@
-const CACHE = 'academia-v1';
+const CACHE = 'academia-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,8 @@ const ASSETS = [
   './tema.js',
   './temas-config.js',
   './treino-pro.js',
+  './treino-extras.js',
+  './conquistas-app.js',
   './manifest.json',
   './icon.svg'
 ];
