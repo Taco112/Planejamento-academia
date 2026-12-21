@@ -543,7 +543,7 @@
       <div id="eeHeartsLayer" class="ee-hearts-layer"></div>
       <div class="ee-modal-mascot">${minionSvg('mnClipModal', true)}</div>
       <div class="ee-modal-title">Surpresa desbloqueada ✨</div>
-      <p class="ee-modal-msg">Oi mi amore vc achou o easter egg!! Te amo de montão e daria o mundo inteirinho por você, bom treino bebezinha</p>
+      <p class="ee-modal-msg">Oi mi amore vc achou o easter egg!! Te amo um tantão, não existe nada impossível pra mim se te faz feliz, bom treino bebezinha</p>
       <button type="button" id="eeCloseBtn" class="btn btn-primary ee-modal-btn">Fechar ♥</button>
     </div>
   `;
