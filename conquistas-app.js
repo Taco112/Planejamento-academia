@@ -1,4 +1,4 @@
-/* Planejamento de Academia — Treinar Limpo + Dia Leve c/ Campo + Reajuste Automático + Calendário de Emojis em Evolução + 64 Conquistas/Vales + WhatsApp */
+/* Planejamento de Academia — Foco Limpo (só Dica/Trocar + Fix z-index Dica) + Pop-up Finalizar (Confirmar -> Carinhas/Texto) + Calendário de Emojis + 64 Conquistas/Vales + WhatsApp */
 (function () {
   'use strict';
 
@@ -86,13 +86,19 @@
   }
 
   // ---------- REGISTRO DE EMOÇÕES & NOTAS DO DIA ----------
+  // Retorna true SOMENTE quando o usuário salvou explicitamente (evita sumir ao tocar numa carinha)
+  function hasSavedDayLog(dateStr) {
+    ensureRewardsState();
+    const entry = state.rewards.dayLogs[dateStr];
+    return Boolean(entry && entry.savedAt);
+  }
+
   function getDayLog(dateStr) {
     ensureRewardsState();
     const fromRewards = state.rewards.dayLogs[dateStr];
     if (fromRewards && (fromRewards.emoji || fromRewards.label || fromRewards.note)) {
       return fromRewards;
     }
-    // Compatibilidade com possíveis chaves salvas pelo treino-extras.js
     const extraStores = [state.moodLogs, state.dailyMoods, state.moods, state.dayNotes];
     for (const st of extraStores) {
       if (st && typeof st === 'object' && st[dateStr]) {
@@ -163,7 +169,6 @@
     const now = new Date();
     let changed = false;
 
-    // Verifica os últimos 21 dias anteriores a hoje (a partir do início do histórico)
     for (let i = 1; i <= 21; i++) {
       const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
       const dk = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -182,9 +187,7 @@
       }
     }
 
-    if (changed) {
-      persist();
-    }
+    if (changed) persist();
     return changed;
   }
 
@@ -197,7 +200,6 @@
 
   async function syncWakeLockState() {
     const wantOn = isKeepScreenOn();
-    // Se existir o botão original do treino-extras.js, sincroniza com ele
     const origBtn = Array.from(document.querySelectorAll('#panel-today button')).find((b) =>
       /tela\s*(normal|ativa|ligada|acesa)/i.test(b.textContent || '')
     );
@@ -207,7 +209,6 @@
       else if (!wantOn && !currentlyNormal) origBtn.click();
       return;
     }
-    // Fallback direto pela Screen Wake Lock API
     if (wantOn) {
       if ('wakeLock' in navigator && !customWakeLock) {
         try {
@@ -293,7 +294,7 @@
     );
   }
 
-  // ---------- MÉTRICAS & 64 CONQUISTAS (EDITE AQUI PARA ADICIONAR/ALTERAR) ----------
+  // ---------- MÉTRICAS & 64 CONQUISTAS ----------
   function computeMetrics() {
     ensureRewardsState();
     const now = new Date();
@@ -539,6 +540,13 @@
   let lightBoxOpen = false;
   let showDaySelectorManual = false;
 
+  // Pop-up de finalização em 2 passos (confirm -> mood)
+  let finishModalOpen = false;
+  let finishModalStep = 'confirm'; // 'confirm' | 'mood'
+  let finishMoodEmoji = '😄';
+  let finishMoodLabel = 'Ótimo';
+  let lastFinishTriggerAt = 0;
+
   // Filtro da aba Evolução
   const progFilter = { query: '', category: '', onlyWithHistory: false };
   let progAllOptions = [];
@@ -553,6 +561,10 @@
 
   let todayRaf = null;
   let isDecoratingToday = false;
+
+  let focusRaf = null;
+  let isCleaningFocus = false;
+  let isElevatingModal = false;
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -632,8 +644,16 @@
     }
     .ca-btn-wa:hover { background: #15803d !important; border-color: #15803d !important; }
 
-    /* Oculta elementos poluídos da aba Treinar */
+    /* Oculta elementos removidos da tela Treinar e do modo foco */
     .ca-hidden-by-clean { display: none !important; }
+
+    .ca-focus-pills {
+      display: flex !important;
+      flex-wrap: wrap !important;
+      overflow-x: visible !important;
+      gap: 8px !important;
+      align-items: center !important;
+    }
 
     /* Área limpa de "Mais leve" acima do Começar treino */
     .ca-light-box {
@@ -675,17 +695,6 @@
       border: 1px dashed var(--border-strong);
       border-radius: 10px;
       padding: 7px 10px;
-    }
-    .ca-swap-day-link {
-      border: none;
-      background: transparent;
-      color: var(--text-muted);
-      font-family: inherit;
-      font-size: 0.74rem;
-      font-weight: 600;
-      text-decoration: underline;
-      cursor: pointer;
-      padding: 2px 4px;
     }
 
     /* Sub-barra em Montar */
@@ -1130,7 +1139,25 @@
     }
     .ca-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 
-    /* Modais */
+    /* Grade de carinhas no pop-up */
+    .ca-mood-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .ca-mood-btn {
+      flex-direction: column !important;
+      padding: 8px 4px !important;
+      min-height: 60px !important;
+      font-size: 0.72rem !important;
+      gap: 3px !important;
+      justify-content: center !important;
+      align-items: center !important;
+      border-radius: 13px !important;
+    }
+    .ca-mood-btn .m-em { font-size: 1.35rem; line-height: 1; }
+
+    /* Modais sempre acima da tela de foco */
     .ca-backdrop {
       position: fixed;
       inset: 0;
@@ -1141,7 +1168,7 @@
       align-items: center;
       justify-content: center;
       padding: 16px;
-      z-index: 90;
+      z-index: 25000 !important;
     }
     .ca-backdrop.open { display: flex; }
     .ca-modal {
@@ -1191,6 +1218,8 @@
     .ca-tour-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--surface-subtle); }
     .ca-tour-dot.active { width: 22px; background: var(--accent); }
 
+    .toast { z-index: 26000 !important; }
+
     @media (max-width: 820px) {
       .ca-guide-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
@@ -1217,7 +1246,6 @@
       }
       .section-head h2 { font-size: 1.25rem !important; }
 
-      /* Hero da aba Treinar */
       .hoje-hero-head { flex-direction: column !important; align-items: stretch !important; gap: 10px !important; }
       .hoje-stats, .hoje-stat-row {
         display: grid !important;
@@ -1232,7 +1260,6 @@
         font-size: 0.78rem !important;
       }
 
-      /* Calendários compactos */
       .hoje-cal-grid { gap: 3px !important; }
       .hoje-cal-grid .hoje-cell {
         padding: 5px 2px !important;
@@ -1262,12 +1289,10 @@
         border-radius: 8px !important;
       }
 
-      /* Grids no celular */
       .ca-vales-grid { grid-template-columns: 1fr !important; }
       .ca-badges-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
       .ca-form-grid { grid-template-columns: 1fr !important; }
 
-      /* Abas no topo dentro do cabeçalho */
       .ca-nav {
         order: 3;
         flex: 1 0 100%;
@@ -1299,10 +1324,7 @@
       }
       .ca-nav-btn .lbl-desk { display: none; }
       .ca-nav-btn .lbl-mob { display: inline; }
-      .ca-nav-btn span.ic {
-        font-size: 1.05rem;
-        line-height: 1;
-      }
+      .ca-nav-btn span.ic { font-size: 1.05rem; line-height: 1; }
       .ca-nav-dot {
         position: absolute;
         top: 3px;
@@ -1312,7 +1334,6 @@
         font-size: 0.6rem;
       }
 
-      /* Timer, Minion e Toast */
       #tpTimerWrap {
         bottom: calc(14px + env(safe-area-inset-bottom)) !important;
         left: 10px !important;
@@ -1335,10 +1356,9 @@
         transform: none !important;
         width: auto !important;
         text-align: center !important;
-        z-index: 100 !important;
+        z-index: 26000 !important;
       }
 
-      /* Modais como bottom sheet */
       .ca-backdrop { padding: 0; align-items: flex-end; }
       .ca-modal {
         max-width: 100%;
@@ -1452,6 +1472,11 @@
   dayDetailBackdrop.className = 'ca-backdrop';
   document.body.appendChild(dayDetailBackdrop);
 
+  const finishBackdrop = document.createElement('div');
+  finishBackdrop.id = 'caFinishBackdrop';
+  finishBackdrop.className = 'ca-backdrop';
+  document.body.appendChild(finishBackdrop);
+
   const tourBackdrop = document.createElement('div');
   tourBackdrop.id = 'caTourBackdrop';
   tourBackdrop.className = 'ca-backdrop';
@@ -1489,6 +1514,238 @@
     updateRewardsNavBadge();
   }
 
+  // ---------- MODO FOCO ("COMEÇAR TREINO"): ESCONDE ANILHAS/GRÁFICO/TELA + CORRIGE Z-INDEX DA DICA ----------
+  function findFocusOverlay() {
+    const fixedCandidates = Array.from(document.querySelectorAll('div, section, aside, dialog')).filter((el) => {
+      if (el === document.body || el === document.documentElement) return false;
+      if (el.classList.contains('ca-backdrop') || el.id === 'tpTimerWrap' || el.classList.contains('ee-wrap')) return false;
+      if (el.id === 'mainRoot' || /^panel-/i.test(el.id || '')) return false;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return false;
+      if (cs.position !== 'fixed' && cs.position !== 'absolute') return false;
+      const rect = el.getBoundingClientRect();
+      if (rect.height < window.innerHeight * 0.65 || rect.width < window.innerWidth * 0.75) return false;
+      const txt = el.textContent || '';
+      const isFocus = (/dica/i.test(txt) && /trocar/i.test(txt)) || (/anterior/i.test(txt) && /finalizar|pr[oó]ximo/i.test(txt));
+      return isFocus;
+    });
+    // Retorna o overlay mais específico (menor área/mais interno caso haja wrapper)
+    if (!fixedCandidates.length) return null;
+    return fixedCandidates.sort((a, b) => a.querySelectorAll('*').length - b.querySelectorAll('*').length)[0];
+  }
+
+  function cleanFocusOverlay() {
+    if (isCleaningFocus) return;
+    const fo = findFocusOverlay();
+    if (!fo) return;
+
+    isCleaningFocus = true;
+    try {
+      const btns = Array.from(fo.querySelectorAll('button'));
+      btns.forEach((btn) => {
+        const txt = (btn.textContent || '').trim();
+        if (/dica|trocar|salvar|iniciar|anterior|pr[oó]ximo|finalizar|concluir/i.test(txt)) {
+          return;
+        }
+        const hideAnilhas = /anilhas/i.test(txt);
+        const hideGrafico = /gr[aá]fico/i.test(txt);
+        const hideTela = /tela\s*(normal|ativa|ligada|acesa|apagada|sempre)|^[^\w\s]*\s*tela\b/i.test(txt);
+        if (hideAnilhas || hideGrafico || hideTela) {
+          if (!btn.classList.contains('ca-hidden-by-clean')) {
+            btn.classList.add('ca-hidden-by-clean');
+          }
+        }
+      });
+
+      // Ajusta a fileira de "? Dica" e "⇄ Trocar" para ficar limpa sem rolagem lateral
+      const dicaBtn = btns.find((b) => /\bdica\b/i.test(b.textContent || ''));
+      const trocarBtn = btns.find((b) => /\btrocar\b/i.test(b.textContent || ''));
+      if (dicaBtn && trocarBtn && dicaBtn.parentElement === trocarBtn.parentElement) {
+        const row = dicaBtn.parentElement;
+        if (row && !row.classList.contains('ca-focus-pills')) {
+          row.classList.add('ca-focus-pills');
+        }
+      }
+    } finally {
+      isCleaningFocus = false;
+    }
+  }
+
+  function elevateActiveModalsOverFocus() {
+    if (isElevatingModal) return;
+    const fo = findFocusOverlay();
+    if (!fo) return;
+
+    isElevatingModal = true;
+    try {
+      const fzRaw = parseInt(getComputedStyle(fo).zIndex, 10);
+      const focusZ = Number.isFinite(fzRaw) ? fzRaw : 100;
+      const targetZ = String(Math.min(Math.max(focusZ + 120, 15000), 2147483500));
+      const caZ = String(Math.min(Math.max(focusZ + 240, 25000), 2147483600));
+
+      document.querySelectorAll('.ca-backdrop').forEach((el) => {
+        if (el.style.zIndex !== caZ) el.style.zIndex = caZ;
+      });
+
+      const modalNodes = new Set([
+        ...Array.from(document.body.children),
+        ...Array.from(document.querySelectorAll('.modal-backdrop, .backdrop, [role="dialog"], [aria-modal="true"], [id*="help" i], [id*="tip" i], [id*="dica" i], [id*="guide" i], [id*="exModal" i], [id*="exerciseModal" i]'))
+      ]);
+
+      modalNodes.forEach((el) => {
+        if (!el || el === fo || el.contains(fo)) return;
+        if (el.classList.contains('ca-backdrop')) return;
+        if (el.id === 'mainRoot' || el.id === 'tpTimerWrap' || el.classList.contains('ee-wrap') || el.classList.contains('toast')) return;
+        if (/^(SCRIPT|STYLE|LINK|META|HEADER|MAIN|NAV|SECTION)$/i.test(el.tagName) && !el.classList.contains('open') && el.getAttribute('role') !== 'dialog') return;
+        if (fo.contains(el)) {
+          // Modal aberto dentro do próprio overlay de foco
+          const csIn = getComputedStyle(el);
+          if (csIn.display === 'none' || csIn.visibility === 'hidden') return;
+          if (csIn.position !== 'fixed' && csIn.position !== 'absolute') return;
+          if (el.style.zIndex !== targetZ) el.style.zIndex = targetZ;
+          return;
+        }
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return;
+        if (cs.position !== 'fixed' && cs.position !== 'absolute') return;
+        const rect = el.getBoundingClientRect();
+        if (rect.height < 40 || rect.width < 120) return;
+
+        // Eleva modal de dica / ajuda acima da tela cheia de foco
+        if (el.style.zIndex !== targetZ) {
+          el.style.zIndex = targetZ;
+        }
+      });
+    } finally {
+      isElevatingModal = false;
+    }
+  }
+
+  function scheduleFocusSweep() {
+    if (focusRaf) return;
+    focusRaf = requestAnimationFrame(() => {
+      focusRaf = null;
+      cleanFocusOverlay();
+      elevateActiveModalsOverFocus();
+    });
+  }
+
+  // Observa aberturas do modo foco e de modais de dica (baixo impacto no desempenho)
+  const bodyChildrenObs = new MutationObserver(() => {
+    scheduleFocusSweep();
+  });
+  bodyChildrenObs.observe(document.body, { childList: true, subtree: false });
+
+  const modalAttrObs = new MutationObserver(() => {
+    scheduleFocusSweep();
+  });
+  function observePotentialModals() {
+    Array.from(document.body.children).forEach((ch) => {
+      if (ch.dataset && ch.dataset.caObsModal) return;
+      if (/^(SCRIPT|STYLE|LINK)$/i.test(ch.tagName)) return;
+      if (ch.classList.contains('ca-backdrop')) return;
+      if (ch.dataset) ch.dataset.caObsModal = '1';
+      modalAttrObs.observe(ch, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+    });
+  }
+  observePotentialModals();
+
+  // Captura cliques em "? Dica" (sobe z-index na hora) e em "Finalizar ✓" (abre pop-up Confirmar -> Carinhas/Texto)
+  document.addEventListener('click', (ev) => {
+    const btn = ev.target && ev.target.closest ? ev.target.closest('button, a') : null;
+    if (!btn || btn.closest('.ca-backdrop')) return;
+    const txt = (btn.textContent || '').trim();
+
+    if (/\bdica\b/i.test(txt) || btn.classList.contains('help-btn')) {
+      setTimeout(elevateActiveModalsOverFocus, 0);
+      setTimeout(elevateActiveModalsOverFocus, 60);
+      setTimeout(elevateActiveModalsOverFocus, 180);
+      setTimeout(elevateActiveModalsOverFocus, 360);
+      return;
+    }
+
+    if (/come[cç]ar treino|continuar treino|modo foco/i.test(txt)) {
+      setTimeout(() => { observePotentialModals(); cleanFocusOverlay(); }, 40);
+      setTimeout(() => { observePotentialModals(); cleanFocusOverlay(); }, 180);
+      return;
+    }
+
+    if (/finalizar/i.test(txt)) {
+      const fo = findFocusOverlay();
+      const insideFocus = Boolean(fo && fo.contains(btn)) || Boolean(btn.closest('div, section') && /anterior/i.test(btn.parentElement?.textContent || ''));
+      if (insideFocus) {
+        const now = Date.now();
+        if (now - lastFinishTriggerAt < 500) return;
+        lastFinishTriggerAt = now;
+        setTimeout(() => {
+          decorateTodayClean();
+          window.CONQUISTAS.openFinishPopup();
+        }, 160);
+      }
+    }
+  }, true);
+
+  // ---------- POP-UP AO FINALIZAR TREINO (PASSO 1: CONFIRMAR -> PASSO 2: CARINHAS + TEXTO) ----------
+  function renderFinishModal() {
+    if (!finishModalOpen) {
+      finishBackdrop.classList.remove('open');
+      return;
+    }
+    const tk = todayDateKey();
+    const ci = (state.checkins && state.checkins[tk]) || null;
+    const alreadyDone = Boolean(ci && ci.status === 'done');
+
+    finishBackdrop.classList.add('open');
+
+    if (finishModalStep === 'confirm') {
+      finishBackdrop.innerHTML = `
+        <div class="ca-modal" role="dialog" aria-modal="true">
+          <div style="font-size:2.6rem;line-height:1;">🎉</div>
+          <h3 style="font-family:var(--font-display);font-size:1.25rem;font-weight:700;color:var(--text);">Treino finalizado!</h3>
+          <p style="font-size:0.9rem;color:var(--text-secondary);line-height:1.45;">
+            ${alreadyDone
+              ? 'O check-in de hoje já está marcado como feito. Quer registrar como foi o treino?'
+              : 'Confirmar o check-in do treino de hoje?'
+            }
+          </p>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
+            <button type="button" class="btn btn-primary" onclick="CONQUISTAS.confirmFinishCheckin()">
+              ${alreadyDone ? 'Continuar para como foi hoje →' : '✓ Confirmar check-in'}
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="CONQUISTAS.closeFinishPopup()">Agora não</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    // Passo 2: Carinhas + campo de texto (só salva e fecha ao clicar em "Salvar registro")
+    const existingLog = getDayLog(tk);
+    const prefillNote = existingLog && existingLog.note ? existingLog.note : '';
+    finishBackdrop.innerHTML = `
+      <div class="ca-modal" role="dialog" aria-modal="true">
+        <div style="font-size:2.2rem;line-height:1;">✨</div>
+        <h3 style="font-family:var(--font-display);font-size:1.2rem;font-weight:700;color:var(--text);">Como foi hoje?</h3>
+        <p style="font-size:0.82rem;color:var(--text-muted);line-height:1.4;">
+          Escolha uma carinha e escreva o que quiser. A tela só fecha quando você tocar em <strong>Salvar registro</strong>.
+        </p>
+        <div class="ca-mood-grid" id="caFinishMoodGrid">
+          ${MOOD_PRESETS.map((m) => `
+            <button type="button" class="btn btn-sm ca-mood-btn ${finishMoodEmoji === m.emoji ? 'btn-primary' : ''}" data-fm-emoji="${m.emoji}" onclick="CONQUISTAS.pickFinishMood('${m.emoji}','${m.label}')">
+              <span class="m-em">${m.emoji}</span>
+              <span>${m.label}</span>
+            </button>
+          `).join('')}
+        </div>
+        <textarea id="caFinishMoodNote" class="input" rows="3" placeholder="Escreva como se sentiu, se aumentou carga, se teve algum desconforto... (opcional)">${escapeHtml(prefillNote)}</textarea>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:2px;">
+          <button type="button" class="btn btn-primary" onclick="CONQUISTAS.saveFinishMood()">Salvar registro</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="CONQUISTAS.closeFinishPopup()">Pular por agora</button>
+        </div>
+      </div>
+    `;
+  }
+
   // ---------- LIMPEZA E SIMPLIFICAÇÃO DA ABA TREINAR (#panel-today) ----------
   function findStartWorkoutBtn(panel) {
     return Array.from(panel.querySelectorAll('button')).find((b) =>
@@ -1502,7 +1759,6 @@
       return /^como foi hoje\??$/i.test(t) && el.children.length === 0;
     });
     if (!heading) return null;
-    // Sobe até o bloco específico de "Como foi hoje?" (sem pegar o card inteiro do treino)
     let box = heading.parentElement;
     while (box && box !== panel) {
       const hasStartBtn = Boolean(findStartWorkoutBtn(box));
@@ -1525,6 +1781,7 @@
   const todayPanel = document.getElementById('panel-today');
   const todayObs = new MutationObserver(() => {
     if (!isDecoratingToday) scheduleDecorateToday();
+    scheduleFocusSweep();
   });
 
   function decorateTodayClean() {
@@ -1539,8 +1796,9 @@
       const ci = (state.checkins && state.checkins[tk]) || null;
       const isLight = Boolean(ci && ci.status === 'light');
       const lightNote = ci && (ci.lightNote || ci.note) ? String(ci.lightNote || ci.note) : '';
+      const startBtn = findStartWorkoutBtn(panel);
 
-      // 1) Remove botão "Anilhas" e move "Tela normal" para Ajustes
+      // 1) Remove botão "Anilhas", move "Tela normal" para Ajustes e oculta aviso inline "Confirmar check-in"
       Array.from(panel.querySelectorAll('button')).forEach((btn) => {
         if (btn.closest('#caLightBox')) return;
         const txt = (btn.textContent || '').trim();
@@ -1552,6 +1810,13 @@
             if (visibleBtns.length === 0 && row.children.length <= 3) {
               row.classList.add('ca-hidden-by-clean');
             }
+          }
+        }
+        if (/confirmar\s*check[\s-]*in/i.test(txt)) {
+          btn.classList.add('ca-hidden-by-clean');
+          const row = btn.parentElement;
+          if (row && row !== panel && (!startBtn || !row.contains(startBtn)) && !/extras do dia|pr[oó]ximos treinos/i.test(row.textContent || '')) {
+            row.classList.add('ca-hidden-by-clean');
           }
         }
       });
@@ -1568,28 +1833,23 @@
         }
       });
 
-      // 3) Oculta o seletor "Dia: [ D ]" (deixando só um link discreto "Trocar" se quiser abrir)
+      // 3) Oculta o seletor "Dia: [ D ]"
       Array.from(panel.querySelectorAll('select')).forEach((sel) => {
         const row = sel.parentElement;
         if (!row || row === panel) return;
         const rowTxt = (row.textContent || '').trim();
         if (/^dia\s*:/i.test(rowTxt) || sel.options.length <= 10) {
-          if (!showDaySelectorManual) {
-            row.classList.add('ca-hidden-by-clean');
-          } else {
-            row.classList.remove('ca-hidden-by-clean');
-          }
+          if (!showDaySelectorManual) row.classList.add('ca-hidden-by-clean');
+          else row.classList.remove('ca-hidden-by-clean');
         }
       });
 
       // 4) Remove "Treino feito" e "Não fui" e coloca APENAS "Mais leve" acima de "Começar treino"
-      const startBtn = findStartWorkoutBtn(panel);
       if (startBtn && startBtn.parentNode) {
         const heroCard = startBtn.closest('.card') || startBtn.parentElement;
         if (heroCard) {
-          // Esconde os botões antigos de check-in (Treino feito / Mais leve / Não fui)
           Array.from(heroCard.querySelectorAll('button')).forEach((b) => {
-            if (b === startBtn || b.closest('#caLightBox') || b.classList.contains('ca-swap-day-link')) return;
+            if (b === startBtn || b.closest('#caLightBox')) return;
             const t = (b.textContent || '').trim();
             if (/treino feito|mais leve|n[aã]o fui|dia leve/i.test(t)) {
               b.classList.add('ca-hidden-by-clean');
@@ -1600,7 +1860,6 @@
             }
           });
 
-          // Insere o botão limpo "Mais leve" + campo de texto logo acima de "Começar treino"
           let lightBox = document.getElementById('caLightBox');
           if (!lightBox) {
             lightBox = document.createElement('div');
@@ -1635,16 +1894,14 @@
         }
       }
 
-      // 5) Esconde a lista de exercícios ("Supino reto com barra" etc.) da tela inicial de Treinar
-      //    (ela continua aparecendo normalmente quando toca em "Começar treino")
-      const focusOverlayOpen = Boolean(document.querySelector('[id*="focus" i].open, [class*="focus-modal" i].open, [class*="focus-overlay" i].open'));
+      // 5) Esconde a lista de exercícios da tela inicial de Treinar (continua normal em "Começar treino")
+      const focusOverlayOpen = Boolean(findFocusOverlay());
       if (!focusOverlayOpen) {
         const exRows = Array.from(panel.querySelectorAll('.hoje-ex-row'));
         if (exRows.length > 0) {
           const listContainer = exRows[0].parentElement;
           if (listContainer && listContainer !== panel) {
             listContainer.classList.add('ca-hidden-by-clean');
-            // Se o card pai só continha a lista de exercícios e um cabeçalho, esconde o card vazio também
             const cardWrap = listContainer.closest('.card');
             if (cardWrap && !cardWrap.contains(startBtn) && !/extras do dia|pr[oó]ximos treinos/i.test(cardWrap.textContent || '')) {
               cardWrap.classList.add('ca-hidden-by-clean');
@@ -1655,11 +1912,10 @@
         }
       }
 
-      // 6) "Como foi hoje?": se já salvou hoje, desaparece da tela Treinar!
+      // 6) "Como foi hoje?": SÓ desaparece depois de salvo explicitamente (não some ao tocar na carinha!)
       const moodBox = findMoodSection(panel);
       if (moodBox) {
-        const savedToday = getDayLog(tk);
-        if (savedToday) {
+        if (hasSavedDayLog(tk)) {
           moodBox.classList.add('ca-hidden-by-clean');
         } else {
           moodBox.classList.remove('ca-hidden-by-clean');
@@ -1670,7 +1926,6 @@
               if (!btn) return;
               const bTxt = (btn.textContent || '').trim();
               if (/salvar|registrar|confirmar/i.test(bTxt)) {
-                // Captura emoção selecionada + nota antes que o script original limpe o campo
                 let pickedEmoji = '🙂';
                 let pickedLabel = 'Registro';
                 Array.from(moodBox.querySelectorAll('button')).forEach((mb) => {
@@ -1687,7 +1942,6 @@
                     }
                   }
                 });
-                // Também verifica se o cabeçalho à direita tem o nome da emoção (ex.: "Desconforto")
                 const headerPreset = MOOD_PRESETS.find((p) =>
                   Array.from(moodBox.querySelectorAll('span,div,strong')).some((el) => normTxt(el.textContent || '') === normTxt(p.label))
                 );
@@ -1960,10 +2214,10 @@
 
         <div style="text-align:left;display:flex;flex-direction:column;gap:8px;padding-top:4px;border-top:1px solid var(--border);">
           <span style="font-size:0.76rem;font-weight:700;color:var(--text-muted);">Registrar ou editar como foi esse dia:</span>
-          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
+          <div class="ca-mood-grid">
             ${MOOD_PRESETS.map((m) => `
-              <button type="button" class="btn btn-sm ${curEmoji === m.emoji ? 'btn-primary' : ''}" style="flex-direction:column;padding:6px 4px;min-height:52px;font-size:0.72rem;" onclick="CONQUISTAS.selectDayModalMood('${m.emoji}','${m.label}')">
-                <span style="font-size:1.2rem;">${m.emoji}</span>
+              <button type="button" class="btn btn-sm ca-mood-btn ${curEmoji === m.emoji ? 'btn-primary' : ''}" data-dm-emoji="${m.emoji}" onclick="CONQUISTAS.selectDayModalMood('${m.emoji}','${m.label}')">
+                <span class="m-em">${m.emoji}</span>
                 <span>${m.label}</span>
               </button>
             `).join('')}
@@ -2007,9 +2261,7 @@
     const ym = /\b(20\d{2})\b/.exec(txt);
     const now = new Date();
     let year = ym ? Number(ym[1]) : now.getFullYear();
-    if (!ym && foundMonth > now.getMonth() + 2) {
-      year -= 1;
-    }
+    if (!ym && foundMonth > now.getMonth() + 2) year -= 1;
     return { year, month: foundMonth };
   }
 
@@ -2145,9 +2397,7 @@
     }
 
     const cnt = document.getElementById('caProgCount');
-    if (cnt) {
-      cnt.textContent = `Exibindo ${matches.length} de ${progAllOptions.length} exercícios`;
-    }
+    if (cnt) cnt.textContent = `Exibindo ${matches.length} de ${progAllOptions.length} exercícios`;
     const clr = document.getElementById('caProgClear');
     if (clr) {
       const hasAny = Boolean(progFilter.query || progFilter.category || progFilter.onlyWithHistory);
@@ -2719,7 +2969,7 @@
     {
       icon: '🏋️',
       title: '2. Na academia, use Treinar',
-      text: 'Toque em Começar treino pra fazer 1 exercício por vez, ou use Mais leve para anotar um treino reduzido. Se faltar um dia, o treino reajusta sozinho!'
+      text: 'Toque em Começar treino para fazer 1 exercício por vez. Ao tocar em Finalizar, confirme o check-in e conte como foi o treino!'
     },
     {
       icon: '📈',
@@ -2914,13 +3164,69 @@
     shareBackup,
     openBuild() { switchTab(lastBuildSubTab); },
 
+    // Pop-up em 2 passos após Finalizar treino
+    openFinishPopup() {
+      const tk = todayDateKey();
+      const existing = getDayLog(tk);
+      finishMoodEmoji = existing && existing.emoji ? existing.emoji : '😄';
+      finishMoodLabel = existing && existing.label ? existing.label : 'Ótimo';
+      finishModalStep = 'confirm';
+      finishModalOpen = true;
+      renderFinishModal();
+    },
+    confirmFinishCheckin() {
+      const tk = todayDateKey();
+      manualBypassDate = tk;
+      const existingCi = (state.checkins && state.checkins[tk]) || {};
+      if (typeof setCheckin === 'function') {
+        setCheckin(tk, 'done');
+      } else {
+        if (!state.checkins) state.checkins = {};
+        state.checkins[tk] = { ...existingCi, status: 'done' };
+      }
+      if (!state.checkins[tk]) state.checkins[tk] = { status: 'done' };
+      state.checkins[tk].status = 'done';
+      if (existingCi.lightNote && !state.checkins[tk].lightNote) {
+        state.checkins[tk].lightNote = existingCi.lightNote;
+      }
+      persist();
+      if (typeof renderToday === 'function') renderToday();
+      else decorateTodayClean();
+      checkNewUnlocks();
+      finishModalStep = 'mood';
+      renderFinishModal();
+    },
+    pickFinishMood(emoji, label) {
+      finishMoodEmoji = emoji;
+      finishMoodLabel = label;
+      // Atualiza só o destaque visual sem apagar o texto que ela estiver digitando
+      const grid = document.getElementById('caFinishMoodGrid');
+      if (grid) {
+        grid.querySelectorAll('button').forEach((b) => {
+          b.classList.toggle('btn-primary', b.dataset.fmEmoji === emoji);
+        });
+      }
+    },
+    saveFinishMood() {
+      const tk = todayDateKey();
+      const note = document.getElementById('caFinishMoodNote')?.value.trim() || '';
+      saveDayLog(tk, { emoji: finishMoodEmoji, label: finishMoodLabel, note });
+      finishModalOpen = false;
+      renderFinishModal();
+      decorateTodayClean();
+      decorateProgressCalendarEmojis();
+      showToast('Salvo! Veja no calendário da aba Evolução 📅');
+    },
+    closeFinishPopup() {
+      finishModalOpen = false;
+      renderFinishModal();
+    },
+
     // Dia mais leve na tela Treinar
     toggleLightDrawer() {
       lightBoxOpen = !lightBoxOpen;
       decorateTodayClean();
-      if (lightBoxOpen) {
-        setTimeout(() => document.getElementById('caLightNoteInput')?.focus(), 40);
-      }
+      if (lightBoxOpen) setTimeout(() => document.getElementById('caLightNoteInput')?.focus(), 40);
     },
     closeLightDrawer() {
       lightBoxOpen = false;
@@ -2941,9 +3247,6 @@
       state.checkins[tk].status = 'light';
       state.checkins[tk].lightNote = note;
       state.checkins[tk].note = note;
-      if (note && !getDayLog(tk)) {
-        saveDayLog(tk, { emoji: '🌿', label: 'Dia mais leve', note });
-      }
       persist();
       lightBoxOpen = false;
       if (typeof renderToday === 'function') renderToday();
@@ -2954,9 +3257,7 @@
     clearLightWorkout() {
       const tk = todayDateKey();
       manualBypassDate = tk;
-      if (state.checkins && state.checkins[tk]) {
-        delete state.checkins[tk];
-      }
+      if (state.checkins && state.checkins[tk]) delete state.checkins[tk];
       persist();
       lightBoxOpen = false;
       if (typeof renderToday === 'function') renderToday();
@@ -2974,7 +3275,7 @@
       showToast(val ? 'Tela acesa durante o treino ativada!' : 'Tela normal restaurada.');
     },
 
-    // Calendário de resumo mensal em Evolução (detalhes ao clicar no dia)
+    // Calendário de resumo mensal em Evolução
     openDayDetail(dateStr) {
       dayDetailDate = dateStr;
       renderDayDetailModal();
@@ -2988,9 +3289,8 @@
       const lInp = document.getElementById('caDayModalLabel');
       if (eInp) eInp.value = emoji;
       if (lInp) lInp.value = label;
-      dayDetailBackdrop.querySelectorAll('button').forEach((b) => {
-        if (b.textContent.includes(label)) b.classList.add('btn-primary');
-        else if (MOOD_PRESETS.some((p) => b.textContent.includes(p.label))) b.classList.remove('btn-primary');
+      dayDetailBackdrop.querySelectorAll('[data-dm-emoji]').forEach((b) => {
+        b.classList.toggle('btn-primary', b.dataset.dmEmoji === emoji);
       });
     },
     saveDayDetailLog() {
@@ -3242,10 +3542,17 @@
   createdValeBackdrop.addEventListener('click', (e) => { if (e.target === createdValeBackdrop) window.CONQUISTAS.closeCreatedValeModal(); });
   historyBackdrop.addEventListener('click', (e) => { if (e.target === historyBackdrop) window.CONQUISTAS.closeHistoryModal(); });
   dayDetailBackdrop.addEventListener('click', (e) => { if (e.target === dayDetailBackdrop) window.CONQUISTAS.closeDayDetail(); });
+  // No passo das carinhas/texto, clicar fora NÃO fecha para não perder o que estiver escrito
+  finishBackdrop.addEventListener('click', (e) => {
+    if (e.target === finishBackdrop && finishModalStep === 'confirm') {
+      window.CONQUISTAS.closeFinishPopup();
+    }
+  });
   tourBackdrop.addEventListener('click', (e) => { if (e.target === tourBackdrop) window.CONQUISTAS.closeTour(); });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if (dayDetailBackdrop.classList.contains('open')) window.CONQUISTAS.closeDayDetail();
+    if (finishBackdrop.classList.contains('open')) window.CONQUISTAS.closeFinishPopup();
+    else if (dayDetailBackdrop.classList.contains('open')) window.CONQUISTAS.closeDayDetail();
     else if (historyBackdrop.classList.contains('open')) window.CONQUISTAS.closeHistoryModal();
     else if (createdValeBackdrop.classList.contains('open')) window.CONQUISTAS.closeCreatedValeModal();
     else if (valeBackdrop.classList.contains('open')) window.CONQUISTAS.closeRedeemModal();
