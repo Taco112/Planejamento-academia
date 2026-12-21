@@ -3,133 +3,1966 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Meu Planejamento</title>
+  <title>Planejamento de Academia</title>
   <style>
+    :root {
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --surface-subtle: #f4f4f5;
+      --border: #e4e4e7;
+      --border-strong: #d4d4d8;
+      --text: #18181b;
+      --text-secondary: #52525b;
+      --text-muted: #71717a;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --success: #16a34a;
+      --success-soft: #f0fdf4;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
+
     body {
-      font-family: system-ui, -apple-system, sans-serif;
-      background: #0f172a;
-      color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
       min-height: 100vh;
-      display: flex;
-      justify-content: center;
-      padding: 48px 16px;
+      -webkit-font-smoothing: antialiased;
     }
-    .container {
-      width: 100%;
-      max-width: 560px;
-      background: #1e293b;
-      border-radius: 16px;
-      padding: 28px;
-      height: fit-content;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+
+    /* Header & Tabs */
+    .header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
     }
-    h1 { font-size: 1.5rem; margin-bottom: 6px; }
-    p { color: #94a3b8; font-size: 0.95rem; margin-bottom: 20px; }
-    .form { display: flex; gap: 8px; margin-bottom: 20px; }
-    input[type="text"] {
-      flex: 1;
-      padding: 10px 14px;
-      border-radius: 10px;
-      border: 1px solid #334155;
-      background: #0f172a;
-      color: #f8fafc;
-      font-size: 0.95rem;
-    }
-    button {
-      padding: 10px 16px;
-      border-radius: 10px;
-      border: none;
-      background: #38bdf8;
-      color: #0f172a;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button:hover { background: #7dd3fc; }
-    ul { list-style: none; display: flex; flex-direction: column; gap: 8px; }
-    li {
+
+    .header-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 14px 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: #0f172a;
-      padding: 10px 14px;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .brand h1 {
+      font-size: 1.05rem;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+
+    .brand span {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 450;
+    }
+
+    .tabs {
+      display: inline-flex;
+      background: var(--surface-subtle);
+      padding: 3px;
       border-radius: 10px;
+      gap: 2px;
     }
-    li.done span { text-decoration: line-through; color: #64748b; }
-    li span { cursor: pointer; flex: 1; }
-    .remove {
+
+    .tab-btn {
+      border: none;
       background: transparent;
-      color: #f87171;
-      padding: 4px 8px;
+      color: var(--text-secondary);
       font-size: 0.85rem;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+      white-space: nowrap;
     }
-    .remove:hover { background: rgba(248, 113, 113, 0.15); }
+
+    .tab-btn:hover { color: var(--text); }
+
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .tab-count {
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .tab-btn.active .tab-count {
+      background: var(--text);
+      color: #fff;
+    }
+
+    /* Main Container */
+    .main {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .section-head h2 {
+      font-size: 1.25rem;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+
+    .section-head p {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Buttons & Inputs */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      padding: 9px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn:hover { background: var(--surface-subtle); border-color: var(--border-strong); }
+
+    .btn-primary {
+      background: var(--text);
+      border-color: var(--text);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover { background: #27272a; border-color: #27272a; }
+
+    .btn-accent {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-accent:hover { background: #1d4ed8; border-color: #1d4ed8; }
+
+    .btn-ghost {
+      border-color: transparent;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 6px 8px;
+    }
+
+    .btn-ghost:hover { background: var(--surface-subtle); color: var(--text); }
+
+    .btn-danger-soft {
+      border-color: transparent;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 6px 9px;
+      font-size: 0.82rem;
+    }
+
+    .btn-danger-soft:hover { background: var(--danger-soft); color: var(--danger); }
+
+    .btn-danger-confirm {
+      background: var(--danger-soft);
+      border-color: #fecaca;
+      color: var(--danger);
+      padding: 6px 10px;
+      font-size: 0.82rem;
+    }
+
+    .btn-sm {
+      padding: 6px 11px;
+      font-size: 0.8rem;
+    }
+
+    .input, .select {
+      width: 100%;
+      font-size: 0.9rem;
+      font-family: inherit;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .input:focus, .select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+
+    .input::placeholder { color: #a1a1aa; }
+
+    .label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Empty State */
+    .empty {
+      text-align: center;
+      padding: 56px 24px;
+      background: var(--surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius);
+    }
+
+    .empty h3 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .empty p {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      margin-bottom: 20px;
+      max-width: 380px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    /* Workouts List */
+    .workouts-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .workout-card-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .workout-title {
+      font-size: 1rem;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+
+    .workout-meta {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .workout-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .exercise-row {
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--surface-subtle);
+      flex-wrap: wrap;
+    }
+
+    .exercise-row:last-child { border-bottom: none; }
+
+    .ex-info {
+      min-width: 180px;
+      flex: 1;
+    }
+
+    .ex-name {
+      font-size: 0.92rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tag {
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      background: var(--surface-subtle);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .ex-sub {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .ex-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .weight-group {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      overflow: hidden;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .weight-group:focus-within {
+      border-color: var(--accent);
+      background: var(--surface);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+
+    .weight-input {
+      width: 68px;
+      border: none;
+      background: transparent;
+      padding: 6px 8px 6px 10px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      text-align: right;
+      color: var(--text);
+      outline: none;
+      font-family: inherit;
+    }
+
+    .weight-unit {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      padding-right: 9px;
+      user-select: none;
+    }
+
+    .save-load-btn {
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .save-load-btn:hover { color: var(--text); border-color: var(--border-strong); }
+
+    .save-load-btn.dirty {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .icon-btn:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* Builder Layout */
+    .builder-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--accent-soft);
+      color: #1e40af;
+      border: 1px solid #bfdbfe;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.84rem;
+      margin-bottom: 16px;
+    }
+
+    .builder-name-card {
+      padding: 18px 20px;
+      margin-bottom: 16px;
+    }
+
+    .builder-grid {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .library-card {
+      overflow: hidden;
+    }
+
+    .library-tools {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .search-wrap {
+      position: relative;
+    }
+
+    .search-wrap svg {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #a1a1aa;
+      pointer-events: none;
+    }
+
+    .search-wrap .input {
+      padding-left: 34px;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-size: 0.78rem;
+      font-weight: 500;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .chip:hover { border-color: var(--border-strong); color: var(--text); }
+
+    .chip.active {
+      background: var(--text);
+      border-color: var(--text);
+      color: #fff;
+    }
+
+    .library-list {
+      max-height: 490px;
+      overflow-y: auto;
+    }
+
+    .cat-header {
+      position: sticky;
+      top: 0;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      border-top: 1px solid var(--border);
+      padding: 7px 18px;
+      font-size: 0.72rem;
+      font-weight: 650;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      z-index: 2;
+    }
+
+    .cat-header:first-child { border-top: none; }
+
+    .lib-item {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 10px 18px;
+      border-bottom: 1px solid var(--surface-subtle);
+      cursor: pointer;
+      transition: background 0.12s;
+      user-select: none;
+    }
+
+    .lib-item:hover { background: var(--bg); }
+    .lib-item.selected { background: var(--accent-soft); }
+
+    .lib-check {
+      width: 17px;
+      height: 17px;
+      border-radius: 5px;
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.12s;
+    }
+
+    .lib-item.selected .lib-check {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .lib-check svg { display: none; color: #fff; }
+    .lib-item.selected .lib-check svg { display: block; }
+
+    .lib-name {
+      font-size: 0.89rem;
+      color: var(--text);
+      flex: 1;
+    }
+
+    .lib-item.selected .lib-name { font-weight: 500; }
+
+    .lib-last {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .lib-empty {
+      padding: 36px 20px;
+      text-align: center;
+      font-size: 0.86rem;
+      color: var(--text-muted);
+    }
+
+    /* Selected Sidebar */
+    .selected-card {
+      position: sticky;
+      top: 76px;
+      overflow: hidden;
+    }
+
+    .selected-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .selected-head h3 {
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    .selected-list {
+      max-height: 360px;
+      overflow-y: auto;
+    }
+
+    .selected-empty {
+      padding: 28px 18px;
+      text-align: center;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .sel-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 18px;
+      border-bottom: 1px solid var(--surface-subtle);
+    }
+
+    .sel-item:last-child { border-bottom: none; }
+
+    .sel-info { flex: 1; min-width: 0; }
+
+    .sel-name {
+      font-size: 0.85rem;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sel-cat {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .sel-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sel-actions .weight-input { width: 58px; font-size: 0.84rem; padding: 5px 6px 5px 8px; }
+
+    .remove-x {
+      width: 24px;
+      height: 24px;
+      border: none;
+      background: transparent;
+      color: #a1a1aa;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      line-height: 1;
+    }
+
+    .remove-x:hover { background: var(--danger-soft); color: var(--danger); }
+
+    .selected-footer {
+      padding: 14px 18px;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .form-error {
+      font-size: 0.8rem;
+      color: var(--danger);
+      background: var(--danger-soft);
+      border: 1px solid #fecaca;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      display: none;
+    }
+
+    .form-error.show { display: block; }
+
+    /* Progress Tab */
+    .progress-controls {
+      padding: 18px 20px;
+      margin-bottom: 16px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+
+    .stat-label {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .stat-value {
+      font-size: 1.25rem;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      margin-top: 4px;
+    }
+
+    .stat-value.pos { color: var(--success); }
+    .stat-value.neg { color: var(--danger); }
+
+    .chart-card {
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+
+    .chart-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .chart-head h3 { font-size: 0.96rem; font-weight: 600; }
+    .chart-head span { font-size: 0.78rem; color: var(--text-muted); }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+    }
+
+    .chart-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+
+    .chart-tooltip {
+      position: absolute;
+      transform: translate(-50%, -115%);
+      background: var(--text);
+      color: #fff;
+      font-size: 0.76rem;
+      padding: 6px 10px;
+      border-radius: 7px;
+      pointer-events: none;
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+      opacity: 0;
+      transition: opacity 0.12s;
+      z-index: 10;
+    }
+
+    .chart-tooltip.show { opacity: 1; }
+    .chart-tooltip strong { display: block; font-size: 0.85rem; }
+    .chart-tooltip span { color: #d4d4d8; font-size: 0.72rem; }
+
+    .chart-note {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      text-align: center;
+      margin-top: 8px;
+    }
+
+    /* History Table */
+    .history-card { overflow: hidden; }
+    .history-head {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .history-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+
+    .history-table th {
+      text-align: left;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      padding: 10px 20px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .history-table td {
+      padding: 11px 20px;
+      border-bottom: 1px solid var(--surface-subtle);
+      color: var(--text-secondary);
+    }
+
+    .history-table tr:last-child td { border-bottom: none; }
+    .history-table td.w-val { font-weight: 600; color: var(--text); }
+
+    .delta-pill {
+      display: inline-block;
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .delta-pos { background: var(--success-soft); color: var(--success); }
+    .delta-neg { background: var(--danger-soft); color: var(--danger); }
+    .delta-neutral { background: var(--surface-subtle); color: var(--text-muted); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: var(--text);
+      color: #fff;
+      font-size: 0.84rem;
+      font-weight: 500;
+      padding: 10px 18px;
+      border-radius: 999px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s, transform 0.18s;
+      z-index: 50;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Responsive */
+    @media (max-width: 780px) {
+      .builder-grid { grid-template-columns: 1fr; }
+      .selected-card { position: static; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-width: 560px) {
+      .header-inner { padding: 12px 14px; }
+      .tabs { width: 100%; }
+      .tab-btn { flex: 1; justify-content: center; padding: 7px 8px; font-size: 0.8rem; }
+      .main { padding: 20px 14px 56px; }
+      .exercise-row { padding: 12px 16px; }
+      .ex-controls { width: 100%; justify-content: flex-end; }
+      .history-table th, .history-table td { padding: 10px 14px; }
+      .chips {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 4px;
+      }
+      .chip { flex-shrink: 0; }
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <h1>Planejamento</h1>
-    <p>Sua página está no ar no GitHub Pages! Teste adicionando um item:</p>
-
-    <div class="form">
-      <input type="text" id="itemInput" placeholder="Ex: Treino A ou revisar matéria">
-      <button onclick="addItem()">Adicionar</button>
+  <header class="header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1>Planejamento</h1>
+        <span>Academia</span>
+      </div>
+      <nav class="tabs" aria-label="Navegação principal">
+        <button class="tab-btn active" data-tab="workouts" onclick="switchTab('workouts')">
+          Meus Treinos <span class="tab-count" id="workoutsCount">0</span>
+        </button>
+        <button class="tab-btn" data-tab="add" onclick="switchTab('add')">
+          Adicionar Treino
+        </button>
+        <button class="tab-btn" data-tab="progress" onclick="switchTab('progress')">
+          Evolução
+        </button>
+      </nav>
     </div>
+  </header>
 
-    <ul id="list"></ul>
-  </div>
+  <main class="main">
+    <!-- ABA: MEUS TREINOS -->
+    <section id="panel-workouts" class="panel active">
+      <div class="section-head">
+        <div>
+          <h2>Meus treinos</h2>
+          <p>Altere a carga de qualquer exercício e salve para registrar automaticamente no gráfico.</p>
+        </div>
+        <button class="btn btn-primary" onclick="startNewWorkout()">+ Novo treino</button>
+      </div>
+      <div id="workoutsContainer"></div>
+    </section>
+
+    <!-- ABA: ADICIONAR / EDITAR TREINO -->
+    <section id="panel-add" class="panel">
+      <div class="section-head">
+        <div>
+          <h2 id="builderTitle">Adicionar treino</h2>
+          <p>Dê um nome, filtre os exercícios por categoria e defina a carga inicial.</p>
+        </div>
+      </div>
+
+      <div id="editingBanner" class="builder-banner" style="display:none;">
+        <span>Editando um treino existente. As alterações de carga também serão salvas no histórico.</span>
+        <button class="btn btn-sm" onclick="cancelEdit()">Cancelar</button>
+      </div>
+
+      <div class="card builder-name-card">
+        <label class="label" for="workoutNameInput">Nome do treino</label>
+        <input
+          type="text"
+          id="workoutNameInput"
+          class="input"
+          placeholder="Ex.: Treino A — Peito e Tríceps, Inferiores, Full Body..."
+          maxlength="80"
+        >
+      </div>
+
+      <div class="builder-grid">
+        <div class="card library-card">
+          <div class="library-tools">
+            <div class="search-wrap">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-3.5-3.5"></path>
+              </svg>
+              <input type="text" id="exerciseSearch" class="input" placeholder="Buscar exercício...">
+            </div>
+            <div id="categoryChips" class="chips"></div>
+          </div>
+          <div id="libraryList" class="library-list"></div>
+        </div>
+
+        <aside class="card selected-card">
+          <div class="selected-head">
+            <h3>Selecionados (<span id="selectedCount">0</span>)</h3>
+            <button class="btn btn-ghost btn-sm" id="clearSelectedBtn" onclick="clearSelected()" style="display:none;">Limpar</button>
+          </div>
+          <div id="selectedList" class="selected-list"></div>
+          <div class="selected-footer">
+            <div id="formError" class="form-error"></div>
+            <button class="btn btn-primary" id="saveWorkoutBtn" style="width:100%;" onclick="saveWorkout()">
+              Salvar treino
+            </button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ABA: EVOLUÇÃO -->
+    <section id="panel-progress" class="panel">
+      <div class="section-head">
+        <div>
+          <h2>Evolução de carga</h2>
+          <p>Cada vez que você altera a carga de um exercício, o momento exato fica registrado.</p>
+        </div>
+      </div>
+
+      <div class="card progress-controls">
+        <label class="label" for="progressSelect">Exercício</label>
+        <select id="progressSelect" class="select"></select>
+      </div>
+
+      <div id="progressContent"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script>
-    const listEl = document.getElementById('list');
-    const inputEl = document.getElementById('itemInput');
-    let items = JSON.parse(localStorage.getItem('meu_planejamento') || '[]');
+    const STORAGE_KEY = 'planejamento_academia_v1';
 
-    function save() {
-      localStorage.setItem('meu_planejamento', JSON.stringify(items));
+    const CATEGORIES = [
+      'Peito',
+      'Costas',
+      'Ombros',
+      'Bíceps',
+      'Tríceps',
+      'Antebraço',
+      'Quadríceps',
+      'Posterior de Coxa',
+      'Glúteos',
+      'Adutores',
+      'Panturrilha',
+      'Abdômen e Core',
+      'Cardio'
+    ];
+
+    const EXERCISES = [
+      // Peito
+      { id: 'supino-reto-barra', name: 'Supino reto com barra', category: 'Peito' },
+      { id: 'supino-reto-halteres', name: 'Supino reto com halteres', category: 'Peito' },
+      { id: 'supino-inclinado-barra', name: 'Supino inclinado com barra', category: 'Peito' },
+      { id: 'supino-inclinado-halteres', name: 'Supino inclinado com halteres', category: 'Peito' },
+      { id: 'supino-declinado-barra', name: 'Supino declinado com barra', category: 'Peito' },
+      { id: 'supino-maquina', name: 'Supino na máquina (Chest Press)', category: 'Peito' },
+      { id: 'crucifixo-reto-halteres', name: 'Crucifixo reto com halteres', category: 'Peito' },
+      { id: 'crucifixo-inclinado-halteres', name: 'Crucifixo inclinado com halteres', category: 'Peito' },
+      { id: 'voador-peck-deck', name: 'Voador / Peck Deck', category: 'Peito' },
+      { id: 'crossover-polia-alta', name: 'Crossover polia alta', category: 'Peito' },
+      { id: 'crossover-polia-media', name: 'Crossover polia média', category: 'Peito' },
+      { id: 'crossover-polia-baixa', name: 'Crossover polia baixa', category: 'Peito' },
+      { id: 'flexao-braco', name: 'Flexão de braço', category: 'Peito' },
+      { id: 'paralelas-peito', name: 'Paralelas (foco peito)', category: 'Peito' },
+
+      // Costas
+      { id: 'puxada-frontal-aberta', name: 'Puxada frontal aberta', category: 'Costas' },
+      { id: 'puxada-frontal-fechada', name: 'Puxada frontal fechada / neutra', category: 'Costas' },
+      { id: 'puxada-triangulo', name: 'Puxada triângulo', category: 'Costas' },
+      { id: 'barra-fixa-pronada', name: 'Barra fixa pronada', category: 'Costas' },
+      { id: 'barra-fixa-supinada', name: 'Barra fixa supinada', category: 'Costas' },
+      { id: 'remada-curvada-barra', name: 'Remada curvada com barra', category: 'Costas' },
+      { id: 'remada-curvada-supinada', name: 'Remada curvada supinada', category: 'Costas' },
+      { id: 'remada-unilateral-serrote', name: 'Remada unilateral (Serrote)', category: 'Costas' },
+      { id: 'remada-baixa-triangulo', name: 'Remada baixa no cabo (triângulo)', category: 'Costas' },
+      { id: 'remada-cavalinho', name: 'Remada cavalinho (barra T)', category: 'Costas' },
+      { id: 'remada-maquina', name: 'Remada na máquina articulada', category: 'Costas' },
+      { id: 'remada-alta-cabo', name: 'Remada alta no cabo', category: 'Costas' },
+      { id: 'pulldown-corda', name: 'Pulldown com corda / braço reto', category: 'Costas' },
+      { id: 'pullover-halter', name: 'Pullover com halter', category: 'Costas' },
+      { id: 'hiperextensao-lombar', name: 'Hiperextensão lombar (Banco Romano)', category: 'Costas' },
+
+      // Ombros
+      { id: 'desenvolvimento-halteres', name: 'Desenvolvimento com halteres', category: 'Ombros' },
+      { id: 'desenvolvimento-barra', name: 'Desenvolvimento com barra (Militar)', category: 'Ombros' },
+      { id: 'desenvolvimento-maquina', name: 'Desenvolvimento na máquina', category: 'Ombros' },
+      { id: 'desenvolvimento-arnold', name: 'Desenvolvimento Arnold', category: 'Ombros' },
+      { id: 'elevacao-lateral-halteres', name: 'Elevação lateral com halteres', category: 'Ombros' },
+      { id: 'elevacao-lateral-polia', name: 'Elevação lateral na polia', category: 'Ombros' },
+      { id: 'elevacao-lateral-maquina', name: 'Elevação lateral na máquina', category: 'Ombros' },
+      { id: 'elevacao-frontal-halteres', name: 'Elevação frontal com halteres / anilha', category: 'Ombros' },
+      { id: 'elevacao-frontal-polia', name: 'Elevação frontal na polia', category: 'Ombros' },
+      { id: 'crucifixo-inverso', name: 'Crucifixo inverso (halteres / máquina)', category: 'Ombros' },
+      { id: 'face-pull', name: 'Face Pull na polia alta', category: 'Ombros' },
+      { id: 'encolhimento-ombros', name: 'Encolhimento de ombros (halteres / barra)', category: 'Ombros' },
+
+      // Bíceps
+      { id: 'rosca-direta-barra-reta', name: 'Rosca direta com barra reta', category: 'Bíceps' },
+      { id: 'rosca-direta-barra-w', name: 'Rosca direta com barra W', category: 'Bíceps' },
+      { id: 'rosca-alternada-halteres', name: 'Rosca alternada com halteres', category: 'Bíceps' },
+      { id: 'rosca-martelo-halteres', name: 'Rosca martelo com halteres', category: 'Bíceps' },
+      { id: 'rosca-martelo-corda', name: 'Rosca martelo na polia (corda)', category: 'Bíceps' },
+      { id: 'rosca-concentrada', name: 'Rosca concentrada', category: 'Bíceps' },
+      { id: 'rosca-scott', name: 'Rosca Scott (barra W / máquina)', category: 'Bíceps' },
+      { id: 'rosca-inclinada-halteres', name: 'Rosca inclinada no banco com halteres', category: 'Bíceps' },
+      { id: 'rosca-direta-polia', name: 'Rosca direta na polia baixa', category: 'Bíceps' },
+      { id: 'rosca-spider', name: 'Rosca Spider', category: 'Bíceps' },
+
+      // Tríceps
+      { id: 'triceps-corda', name: 'Tríceps corda na polia', category: 'Tríceps' },
+      { id: 'triceps-barra-reta', name: 'Tríceps barra reta na polia', category: 'Tríceps' },
+      { id: 'triceps-barra-v', name: 'Tríceps barra V na polia', category: 'Tríceps' },
+      { id: 'triceps-testa', name: 'Tríceps testa (barra W / halteres)', category: 'Tríceps' },
+      { id: 'triceps-frances-halter', name: 'Tríceps francês com halter', category: 'Tríceps' },
+      { id: 'triceps-frances-polia', name: 'Tríceps francês na polia', category: 'Tríceps' },
+      { id: 'triceps-coice', name: 'Tríceps coice (halter / polia)', category: 'Tríceps' },
+      { id: 'mergulho-banco', name: 'Mergulho no banco', category: 'Tríceps' },
+      { id: 'paralelas-triceps', name: 'Paralelas (foco tríceps)', category: 'Tríceps' },
+      { id: 'supino-fechado', name: 'Supino fechado', category: 'Tríceps' },
+
+      // Antebraço
+      { id: 'rosca-punho', name: 'Rosca punho (barra / halteres)', category: 'Antebraço' },
+      { id: 'rosca-punho-inversa', name: 'Rosca punho inversa', category: 'Antebraço' },
+      { id: 'rosca-inversa-barra', name: 'Rosca inversa com barra', category: 'Antebraço' },
+      { id: 'farmers-walk', name: 'Caminhada do fazendeiro (Farmer’s Walk)', category: 'Antebraço' },
+      { id: 'pegada-estatica', name: 'Pegada estática / Rolo de punho', category: 'Antebraço' },
+
+      // Quadríceps
+      { id: 'agachamento-livre', name: 'Agachamento livre com barra', category: 'Quadríceps' },
+      { id: 'agachamento-smith', name: 'Agachamento no Smith', category: 'Quadríceps' },
+      { id: 'agachamento-hack', name: 'Agachamento Hack (Hack Machine)', category: 'Quadríceps' },
+      { id: 'agachamento-bulgaro', name: 'Agachamento Búlgaro', category: 'Quadríceps' },
+      { id: 'agachamento-goblet', name: 'Agachamento Goblet com halter', category: 'Quadríceps' },
+      { id: 'leg-press-45', name: 'Leg Press 45°', category: 'Quadríceps' },
+      { id: 'leg-press-horizontal', name: 'Leg Press horizontal', category: 'Quadríceps' },
+      { id: 'cadeira-extensora', name: 'Cadeira extensora', category: 'Quadríceps' },
+      { id: 'afundo-passada', name: 'Afundo / Passada com halteres', category: 'Quadríceps' },
+      { id: 'avanco-smith', name: 'Avanço no Smith', category: 'Quadríceps' },
+      { id: 'sissy-squat', name: 'Sissy Squat', category: 'Quadríceps' },
+
+      // Posterior de Coxa
+      { id: 'mesa-flexora', name: 'Mesa flexora', category: 'Posterior de Coxa' },
+      { id: 'cadeira-flexora', name: 'Cadeira flexora', category: 'Posterior de Coxa' },
+      { id: 'flexora-em-pe', name: 'Flexora em pé unilateral', category: 'Posterior de Coxa' },
+      { id: 'stiff', name: 'Stiff com barra / halteres', category: 'Posterior de Coxa' },
+      { id: 'rdl', name: 'Levantamento terra romeno (RDL)', category: 'Posterior de Coxa' },
+      { id: 'terra-convencional', name: 'Levantamento terra convencional', category: 'Posterior de Coxa' },
+      { id: 'good-morning', name: 'Good Morning', category: 'Posterior de Coxa' },
+
+      // Glúteos
+      { id: 'elevacao-pelvica-barra', name: 'Elevação pélvica (Hip Thrust) com barra', category: 'Glúteos' },
+      { id: 'elevacao-pelvica-maquina', name: 'Elevação pélvica na máquina', category: 'Glúteos' },
+      { id: 'cadeira-abdutora', name: 'Cadeira abdutora', category: 'Glúteos' },
+      { id: 'gluteo-polia', name: 'Glúteo na polia (extensão / coice)', category: 'Glúteos' },
+      { id: 'gluteo-maquina', name: 'Coice na máquina (Glute Kickback)', category: 'Glúteos' },
+      { id: 'step-up', name: 'Step-up no banco com halteres', category: 'Glúteos' },
+      { id: 'agachamento-sumo', name: 'Agachamento sumô', category: 'Glúteos' },
+
+      // Adutores
+      { id: 'cadeira-adutora', name: 'Cadeira adutora', category: 'Adutores' },
+      { id: 'aducao-polia', name: 'Adução de quadril na polia', category: 'Adutores' },
+
+      // Panturrilha
+      { id: 'panturrilha-em-pe', name: 'Panturrilha em pé na máquina', category: 'Panturrilha' },
+      { id: 'panturrilha-sentado', name: 'Panturrilha sentado (Sóleo)', category: 'Panturrilha' },
+      { id: 'panturrilha-leg-press', name: 'Panturrilha no Leg Press 45°', category: 'Panturrilha' },
+      { id: 'panturrilha-smith', name: 'Panturrilha no Smith / unilateral', category: 'Panturrilha' },
+
+      // Abdômen e Core
+      { id: 'abdominal-supra', name: 'Abdominal supra (chão / colchonete)', category: 'Abdômen e Core' },
+      { id: 'abdominal-polia', name: 'Abdominal na polia (Crunch)', category: 'Abdômen e Core' },
+      { id: 'abdominal-maquina', name: 'Abdominal na máquina', category: 'Abdômen e Core' },
+      { id: 'abdominal-infra', name: 'Abdominal infra / elevação de pernas', category: 'Abdômen e Core' },
+      { id: 'abdominal-bicicleta', name: 'Abdominal bicicleta / oblíquo', category: 'Abdômen e Core' },
+      { id: 'prancha-isometrica', name: 'Prancha isométrica', category: 'Abdômen e Core' },
+      { id: 'prancha-lateral', name: 'Prancha lateral', category: 'Abdômen e Core' },
+      { id: 'roda-abdominal', name: 'Roda abdominal (Ab Wheel)', category: 'Abdômen e Core' },
+      { id: 'russian-twist', name: 'Russian Twist (Giro russo)', category: 'Abdômen e Core' },
+
+      // Cardio
+      { id: 'esteira', name: 'Esteira (caminhada / corrida)', category: 'Cardio' },
+      { id: 'bicicleta-ergometrica', name: 'Bicicleta ergométrica', category: 'Cardio' },
+      { id: 'eliptico', name: 'Elíptico / Transport', category: 'Cardio' },
+      { id: 'escada', name: 'Escada (StairMaster)', category: 'Cardio' },
+      { id: 'remo-ergometrico', name: 'Remo ergométrico', category: 'Cardio' },
+      { id: 'pular-corda', name: 'Pular corda', category: 'Cardio' }
+    ];
+
+    const EXERCISE_MAP = new Map(EXERCISES.map((ex) => [ex.id, ex]));
+
+    let state = loadState();
+    let activeTab = 'workouts';
+    let confirmDeleteWorkoutId = null;
+    let confirmDeleteTimer = null;
+    let selectedProgressId = '';
+    let toastTimer = null;
+
+    let draft = {
+      editingId: null,
+      name: '',
+      category: 'Todos',
+      search: '',
+      selected: new Map() // exId -> string value for load input
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { workouts: [], history: {} };
+        const parsed = JSON.parse(raw);
+        return {
+          workouts: Array.isArray(parsed.workouts) ? parsed.workouts : [],
+          history: parsed.history && typeof parsed.history === 'object' ? parsed.history : {}
+        };
+      } catch {
+        return { workouts: [], history: {} };
+      }
     }
 
-    function render() {
-      listEl.innerHTML = '';
-      items.forEach((item, index) => {
-        const li = document.createElement('li');
-        if (item.done) li.classList.add('done');
+    function persist() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {
+        showToast('Não foi possível salvar neste navegador.');
+      }
+    }
 
-        const span = document.createElement('span');
-        span.textContent = item.text;
-        span.onclick = () => {
-          items[index].done = !items[index].done;
-          save();
-          render();
-        };
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    }
 
-        const btn = document.createElement('button');
-        btn.textContent = 'Remover';
-        btn.className = 'remove';
-        btn.onclick = () => {
-          items.splice(index, 1);
-          save();
-          render();
-        };
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
 
-        li.append(span, btn);
-        listEl.appendChild(li);
+    function parseWeight(raw) {
+      if (raw === null || raw === undefined) return null;
+      const cleaned = String(raw).trim().replace(',', '.');
+      if (cleaned === '') return null;
+      const num = Number(cleaned);
+      if (!Number.isFinite(num) || num < 0) return NaN;
+      return Math.round(num * 100) / 100;
+    }
+
+    function formatWeight(num) {
+      return num.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    }
+
+    function formatDateTime(ts) {
+      const d = new Date(ts);
+      const date = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const time = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      return `${date} às ${time}`;
+    }
+
+    function formatShortDate(ts) {
+      const d = new Date(ts);
+      return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+    }
+
+    function formatShortTime(ts) {
+      const d = new Date(ts);
+      return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function getHistory(exId) {
+      return Array.isArray(state.history[exId]) ? state.history[exId] : [];
+    }
+
+    function getLatestEntry(exId) {
+      const hist = getHistory(exId);
+      return hist.length ? hist[hist.length - 1] : null;
+    }
+
+    function recordLoadIfChanged(exId, weight) {
+      if (weight === null || Number.isNaN(weight)) return false;
+      const hist = getHistory(exId);
+      const last = hist.length ? hist[hist.length - 1] : null;
+      if (last && last.weight === weight) return false;
+      if (!state.history[exId]) state.history[exId] = [];
+      state.history[exId].push({
+        id: uid('h'),
+        weight,
+        timestamp: Date.now()
       });
+      return true;
     }
 
-    function addItem() {
-      const text = inputEl.value.trim();
-      if (!text) return;
-      items.push({ text, done: false });
-      inputEl.value = '';
-      save();
-      render();
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
     }
 
-    inputEl.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') addItem();
+    function updateHeaderCount() {
+      document.getElementById('workoutsCount').textContent = state.workouts.length;
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tab === tab);
+      });
+      document.querySelectorAll('.panel').forEach((panel) => {
+        panel.classList.toggle('active', panel.id === `panel-${tab}`);
+      });
+
+      if (tab === 'workouts') renderWorkouts();
+      if (tab === 'add') renderBuilder();
+      if (tab === 'progress') renderProgress();
+    }
+
+    // ---------- TAB 1: MEUS TREINOS ----------
+    function renderWorkouts() {
+      updateHeaderCount();
+      const container = document.getElementById('workoutsContainer');
+
+      if (!state.workouts.length) {
+        container.innerHTML = `
+          <div class="empty">
+            <h3>Nenhum treino cadastrado ainda</h3>
+            <p>Crie seu primeiro treino escolhendo os exercícios por categoria e registrando suas cargas.</p>
+            <button class="btn btn-primary" onclick="startNewWorkout()">Adicionar primeiro treino</button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = `<div class="workouts-stack">${state.workouts.map((w) => {
+        const isConfirming = confirmDeleteWorkoutId === w.id;
+        const rows = w.exercises.map((exId) => {
+          const ex = EXERCISE_MAP.get(exId);
+          if (!ex) return '';
+          const latest = getLatestEntry(exId);
+          const inputVal = latest ? formatWeight(latest.weight) : '';
+          const rawSaved = latest ? String(latest.weight) : '';
+          const subText = latest
+            ? `Atualizado em ${formatDateTime(latest.timestamp)}`
+            : 'Nenhuma carga registrada ainda';
+
+          return `
+            <div class="exercise-row">
+              <div class="ex-info">
+                <div class="ex-name">
+                  <span>${escapeHtml(ex.name)}</span>
+                  <span class="tag">${escapeHtml(ex.category)}</span>
+                </div>
+                <div class="ex-sub" id="sub-${w.id}-${exId}">${escapeHtml(subText)}</div>
+              </div>
+              <div class="ex-controls">
+                <div class="weight-group">
+                  <input
+                    type="text"
+                    inputmode="decimal"
+                    class="weight-input"
+                    id="load-${w.id}-${exId}"
+                    data-saved="${escapeHtml(rawSaved)}"
+                    value="${escapeHtml(inputVal)}"
+                    placeholder="0"
+                    aria-label="Carga de ${escapeHtml(ex.name)} em kg"
+                    oninput="handleInlineLoadInput('${w.id}', '${exId}')"
+                    onkeydown="if(event.key==='Enter') saveInlineLoad('${w.id}', '${exId}')"
+                  >
+                  <span class="weight-unit">kg</span>
+                </div>
+                <button
+                  class="save-load-btn"
+                  id="savebtn-${w.id}-${exId}"
+                  onclick="saveInlineLoad('${w.id}', '${exId}')"
+                >Salvar</button>
+                <button
+                  class="icon-btn"
+                  title="Ver gráfico de evolução"
+                  aria-label="Ver evolução de ${escapeHtml(ex.name)}"
+                  onclick="openExerciseProgress('${exId}')"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 3v18h18"></path>
+                    <path d="m7 15 4-4 4 3 5-6"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <article class="card">
+            <div class="workout-card-head">
+              <div>
+                <div class="workout-title">${escapeHtml(w.name)}</div>
+                <div class="workout-meta">${w.exercises.length} ${w.exercises.length === 1 ? 'exercício' : 'exercícios'}</div>
+              </div>
+              <div class="workout-actions">
+                <button class="btn btn-ghost btn-sm" onclick="editWorkout('${w.id}')">Editar</button>
+                <button
+                  class="btn ${isConfirming ? 'btn-danger-confirm' : 'btn-danger-soft'}"
+                  onclick="deleteWorkout('${w.id}')"
+                >${isConfirming ? 'Confirmar?' : 'Excluir'}</button>
+              </div>
+            </div>
+            <div>${rows}</div>
+          </article>
+        `;
+      }).join('')}</div>`;
+    }
+
+    function handleInlineLoadInput(workoutId, exId) {
+      const input = document.getElementById(`load-${workoutId}-${exId}`);
+      const btn = document.getElementById(`savebtn-${workoutId}-${exId}`);
+      if (!input || !btn) return;
+      const savedRaw = input.dataset.saved;
+      const current = parseWeight(input.value);
+      const saved = savedRaw === '' ? null : Number(savedRaw);
+      const dirty = !Number.isNaN(current) && current !== null && current !== saved;
+      btn.classList.toggle('dirty', dirty);
+    }
+
+    function saveInlineLoad(workoutId, exId) {
+      const input = document.getElementById(`load-${workoutId}-${exId}`);
+      if (!input) return;
+      const parsed = parseWeight(input.value);
+      if (parsed === null || Number.isNaN(parsed)) {
+        showToast('Digite um valor de carga válido (ex.: 40 ou 12,5).');
+        input.focus();
+        return;
+      }
+      const changed = recordLoadIfChanged(exId, parsed);
+      if (changed) {
+        persist();
+        renderWorkouts();
+        showToast(`Carga salva: ${formatWeight(parsed)} kg`);
+      } else {
+        showToast('A carga já está nesse valor.');
+      }
+    }
+
+    function deleteWorkout(workoutId) {
+      if (confirmDeleteWorkoutId !== workoutId) {
+        confirmDeleteWorkoutId = workoutId;
+        clearTimeout(confirmDeleteTimer);
+        confirmDeleteTimer = setTimeout(() => {
+          confirmDeleteWorkoutId = null;
+          if (activeTab === 'workouts') renderWorkouts();
+        }, 4000);
+        renderWorkouts();
+        return;
+      }
+      clearTimeout(confirmDeleteTimer);
+      confirmDeleteWorkoutId = null;
+      state.workouts = state.workouts.filter((w) => w.id !== workoutId);
+      persist();
+      renderWorkouts();
+      showToast('Treino removido.');
+    }
+
+    function openExerciseProgress(exId) {
+      selectedProgressId = exId;
+      switchTab('progress');
+    }
+
+    // ---------- TAB 2: ADICIONAR / EDITAR TREINO ----------
+    function startNewWorkout() {
+      draft = {
+        editingId: null,
+        name: '',
+        category: 'Todos',
+        search: '',
+        selected: new Map()
+      };
+      switchTab('add');
+    }
+
+    function editWorkout(workoutId) {
+      const w = state.workouts.find((item) => item.id === workoutId);
+      if (!w) return;
+      const selected = new Map();
+      w.exercises.forEach((exId) => {
+        const latest = getLatestEntry(exId);
+        selected.set(exId, latest ? formatWeight(latest.weight) : '');
+      });
+      draft = {
+        editingId: w.id,
+        name: w.name,
+        category: 'Todos',
+        search: '',
+        selected
+      };
+      switchTab('add');
+    }
+
+    function cancelEdit() {
+      draft = { editingId: null, name: '', category: 'Todos', search: '', selected: new Map() };
+      switchTab('workouts');
+    }
+
+    function renderBuilder() {
+      const isEditing = Boolean(draft.editingId);
+      document.getElementById('builderTitle').textContent = isEditing ? 'Editar treino' : 'Adicionar treino';
+      document.getElementById('saveWorkoutBtn').textContent = isEditing ? 'Salvar alterações' : 'Salvar treino';
+      document.getElementById('editingBanner').style.display = isEditing ? 'flex' : 'none';
+      document.getElementById('workoutNameInput').value = draft.name;
+      document.getElementById('exerciseSearch').value = draft.search;
+      hideFormError();
+
+      renderCategoryChips();
+      renderExerciseLibrary();
+      renderSelectedSidebar();
+    }
+
+    function renderCategoryChips() {
+      const el = document.getElementById('categoryChips');
+      const all = ['Todos', ...CATEGORIES];
+      el.innerHTML = all.map((cat) => `
+        <button
+          type="button"
+          class="chip ${draft.category === cat ? 'active' : ''}"
+          onclick="selectCategory('${escapeHtml(cat)}')"
+        >${escapeHtml(cat)}</button>
+      `).join('');
+    }
+
+    function selectCategory(cat) {
+      draft.category = cat;
+      renderCategoryChips();
+      renderExerciseLibrary();
+    }
+
+    function normalize(str) {
+      return str.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function renderExerciseLibrary() {
+      const el = document.getElementById('libraryList');
+      const q = normalize(draft.search.trim());
+      const filtered = EXERCISES.filter((ex) => {
+        if (draft.category !== 'Todos' && ex.category !== draft.category) return false;
+        if (q && !normalize(ex.name).includes(q) && !normalize(ex.category).includes(q)) return false;
+        return true;
+      });
+
+      if (!filtered.length) {
+        el.innerHTML = `<div class="lib-empty">Nenhum exercício encontrado para esse filtro.</div>`;
+        return;
+      }
+
+      const grouped = new Map();
+      filtered.forEach((ex) => {
+        if (!grouped.has(ex.category)) grouped.set(ex.category, []);
+        grouped.get(ex.category).push(ex);
+      });
+
+      let html = '';
+      grouped.forEach((list, cat) => {
+        html += `<div class="cat-header">${escapeHtml(cat)} (${list.length})</div>`;
+        list.forEach((ex) => {
+          const isSel = draft.selected.has(ex.id);
+          const latest = getLatestEntry(ex.id);
+          html += `
+            <div class="lib-item ${isSel ? 'selected' : ''}" onclick="toggleExercise('${ex.id}')">
+              <div class="lib-check">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </div>
+              <span class="lib-name">${escapeHtml(ex.name)}</span>
+              ${latest ? `<span class="lib-last">${formatWeight(latest.weight)} kg</span>` : ''}
+            </div>
+          `;
+        });
+      });
+      el.innerHTML = html;
+    }
+
+    function toggleExercise(exId) {
+      if (draft.selected.has(exId)) {
+        draft.selected.delete(exId);
+      } else {
+        const latest = getLatestEntry(exId);
+        draft.selected.set(exId, latest ? formatWeight(latest.weight) : '');
+      }
+      hideFormError();
+      renderExerciseLibrary();
+      renderSelectedSidebar();
+    }
+
+    function removeSelected(exId) {
+      draft.selected.delete(exId);
+      renderExerciseLibrary();
+      renderSelectedSidebar();
+    }
+
+    function clearSelected() {
+      draft.selected.clear();
+      renderExerciseLibrary();
+      renderSelectedSidebar();
+    }
+
+    function renderSelectedSidebar() {
+      const count = draft.selected.size;
+      document.getElementById('selectedCount').textContent = count;
+      document.getElementById('clearSelectedBtn').style.display = count > 0 ? 'inline-flex' : 'none';
+      const el = document.getElementById('selectedList');
+
+      if (!count) {
+        el.innerHTML = `<div class="selected-empty">Clique nos exercícios ao lado para adicioná-los e definir a carga inicial.</div>`;
+        return;
+      }
+
+      let html = '';
+      draft.selected.forEach((val, exId) => {
+        const ex = EXERCISE_MAP.get(exId);
+        if (!ex) return;
+        html += `
+          <div class="sel-item">
+            <div class="sel-info">
+              <div class="sel-name" title="${escapeHtml(ex.name)}">${escapeHtml(ex.name)}</div>
+              <div class="sel-cat">${escapeHtml(ex.category)}</div>
+            </div>
+            <div class="sel-actions">
+              <div class="weight-group">
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  class="weight-input"
+                  value="${escapeHtml(val)}"
+                  placeholder="Carga"
+                  aria-label="Carga inicial de ${escapeHtml(ex.name)}"
+                  oninput="draft.selected.set('${exId}', this.value)"
+                >
+                <span class="weight-unit">kg</span>
+              </div>
+              <button type="button" class="remove-x" title="Remover" onclick="removeSelected('${exId}')">&times;</button>
+            </div>
+          </div>
+        `;
+      });
+      el.innerHTML = html;
+    }
+
+    function showFormError(msg) {
+      const el = document.getElementById('formError');
+      el.textContent = msg;
+      el.classList.add('show');
+    }
+
+    function hideFormError() {
+      const el = document.getElementById('formError');
+      el.classList.remove('show');
+    }
+
+    function saveWorkout() {
+      const name = draft.name.trim();
+      if (!name) {
+        showFormError('Dê um nome ao treino antes de salvar.');
+        document.getElementById('workoutNameInput').focus();
+        return;
+      }
+      if (!draft.selected.size) {
+        showFormError('Selecione pelo menos um exercício.');
+        return;
+      }
+
+      const parsedLoads = new Map();
+      for (const [exId, raw] of draft.selected.entries()) {
+        const parsed = parseWeight(raw);
+        if (Number.isNaN(parsed)) {
+          const ex = EXERCISE_MAP.get(exId);
+          showFormError(`Carga inválida em "${ex ? ex.name : exId}". Use números (ex.: 40 ou 12,5).`);
+          return;
+        }
+        parsedLoads.set(exId, parsed);
+      }
+
+      const exIds = Array.from(draft.selected.keys());
+      const now = Date.now();
+
+      if (draft.editingId) {
+        const idx = state.workouts.findIndex((w) => w.id === draft.editingId);
+        if (idx !== -1) {
+          state.workouts[idx] = {
+            ...state.workouts[idx],
+            name,
+            exercises: exIds,
+            updatedAt: now
+          };
+        }
+      } else {
+        state.workouts.push({
+          id: uid('w'),
+          name,
+          exercises: exIds,
+          createdAt: now,
+          updatedAt: now
+        });
+      }
+
+      parsedLoads.forEach((weight, exId) => {
+        if (weight !== null) recordLoadIfChanged(exId, weight);
+      });
+
+      const wasEditing = Boolean(draft.editingId);
+      draft = { editingId: null, name: '', category: 'Todos', search: '', selected: new Map() };
+      persist();
+      switchTab('workouts');
+      showToast(wasEditing ? 'Treino atualizado!' : 'Treino salvo!');
+    }
+
+    // ---------- TAB 3: EVOLUÇÃO ----------
+    function renderProgress() {
+      const select = document.getElementById('progressSelect');
+      const withHistory = EXERCISES.filter((ex) => getHistory(ex.id).length > 0);
+      const withoutHistory = EXERCISES.filter((ex) => getHistory(ex.id).length === 0);
+
+      if (!selectedProgressId || !EXERCISE_MAP.has(selectedProgressId)) {
+        selectedProgressId = withHistory.length ? withHistory[0].id : EXERCISES[0].id;
+      }
+
+      let opts = '';
+      if (withHistory.length) {
+        opts += `<optgroup label="Com histórico registrado">`;
+        withHistory.forEach((ex) => {
+          const hist = getHistory(ex.id);
+          const last = hist[hist.length - 1];
+          opts += `<option value="${ex.id}" ${ex.id === selectedProgressId ? 'selected' : ''}>${escapeHtml(ex.name)} — ${formatWeight(last.weight)} kg (${hist.length})</option>`;
+        });
+        opts += `</optgroup>`;
+      }
+      opts += `<optgroup label="${withHistory.length ? 'Outros exercícios' : 'Todos os exercícios'}">`;
+      withoutHistory.forEach((ex) => {
+        opts += `<option value="${ex.id}" ${ex.id === selectedProgressId ? 'selected' : ''}>${escapeHtml(ex.name)} (${escapeHtml(ex.category)})</option>`;
+      });
+      opts += `</optgroup>`;
+      select.innerHTML = opts;
+
+      const ex = EXERCISE_MAP.get(selectedProgressId);
+      const hist = getHistory(selectedProgressId);
+      const content = document.getElementById('progressContent');
+
+      if (!hist.length) {
+        content.innerHTML = `
+          <div class="empty">
+            <h3>Sem registros para ${escapeHtml(ex.name)}</h3>
+            <p>Adicione este exercício em um treino e informe a carga para começar a acompanhar a evolução.</p>
+            <button class="btn" onclick="switchTab('workouts')">Ir para Meus Treinos</button>
+          </div>
+        `;
+        return;
+      }
+
+      const firstW = hist[0].weight;
+      const lastW = hist[hist.length - 1].weight;
+      const diff = Math.round((lastW - firstW) * 100) / 100;
+      const diffClass = diff > 0 ? 'pos' : diff < 0 ? 'neg' : '';
+      const diffText = diff > 0 ? `+${formatWeight(diff)} kg` : `${formatWeight(diff)} kg`;
+
+      const statsHtml = `
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">Carga atual</div>
+            <div class="stat-value">${formatWeight(lastW)} kg</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Carga inicial</div>
+            <div class="stat-value">${formatWeight(firstW)} kg</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Variação total</div>
+            <div class="stat-value ${diffClass}">${diffText}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Registros</div>
+            <div class="stat-value">${hist.length}</div>
+          </div>
+        </div>
+      `;
+
+      const chartHtml = buildChartCard(ex, hist);
+
+      const tableRows = hist.slice().reverse().map((entry, revIdx) => {
+        const origIdx = hist.length - 1 - revIdx;
+        let deltaHtml = `<span class="delta-pill delta-neutral">Inicial</span>`;
+        if (origIdx > 0) {
+          const d = Math.round((entry.weight - hist[origIdx - 1].weight) * 100) / 100;
+          if (d > 0) deltaHtml = `<span class="delta-pill delta-pos">+${formatWeight(d)} kg</span>`;
+          else if (d < 0) deltaHtml = `<span class="delta-pill delta-neg">${formatWeight(d)} kg</span>`;
+          else deltaHtml = `<span class="delta-pill delta-neutral">0 kg</span>`;
+        }
+        return `
+          <tr>
+            <td>${escapeHtml(formatDateTime(entry.timestamp))}</td>
+            <td class="w-val">${formatWeight(entry.weight)} kg</td>
+            <td>${deltaHtml}</td>
+            <td style="text-align:right;">
+              <button class="remove-x" title="Excluir registro" onclick="deleteHistoryEntry('${ex.id}', '${entry.id}')">&times;</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const historyHtml = `
+        <div class="card history-card">
+          <div class="history-head">Histórico de alterações</div>
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Data e hora</th>
+                <th>Carga</th>
+                <th>Variação</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>${tableRows}</tbody>
+          </table>
+        </div>
+      `;
+
+      content.innerHTML = statsHtml + chartHtml + historyHtml;
+    }
+
+    function buildChartCard(ex, hist) {
+      const W = 680;
+      const H = 250;
+      const pad = { top: 24, right: 26, bottom: 40, left: 52 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+
+      const weights = hist.map((p) => p.weight);
+      const minW = Math.min(...weights);
+      const maxW = Math.max(...weights);
+
+      let yMin, yMax;
+      if (minW === maxW) {
+        yMin = minW === 0 ? 0 : Math.max(0, minW - 5);
+        yMax = minW === 0 ? 10 : maxW + 5;
+      } else {
+        const spread = maxW - minW;
+        const margin = Math.max(spread * 0.22, 1);
+        yMin = Math.max(0, Math.floor(minW - margin));
+        yMax = Math.ceil(maxW + margin);
+      }
+      const yRange = yMax - yMin || 1;
+
+      const sameDay = hist.every((p) => formatShortDate(p.timestamp) === formatShortDate(hist[0].timestamp));
+
+      const pts = hist.map((p, i) => {
+        const x = hist.length === 1
+          ? pad.left + plotW / 2
+          : pad.left + (i / (hist.length - 1)) * plotW;
+        const y = pad.top + plotH - ((p.weight - yMin) / yRange) * plotH;
+        return { x, y, entry: p };
+      });
+
+      const ticks = 4;
+      let gridSvg = '';
+      for (let i = 0; i <= ticks; i++) {
+        const val = yMin + (yRange * i) / ticks;
+        const y = pad.top + plotH - (i / ticks) * plotH;
+        const label = formatWeight(Math.round(val * 10) / 10);
+        gridSvg += `
+          <line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="#f4f4f5" stroke-width="1"/>
+          <text x="${pad.left - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#71717a" font-size="11">${label}</text>
+        `;
+      }
+
+      const maxLabels = 6;
+      let labelIndices = new Set();
+      if (pts.length <= maxLabels) {
+        pts.forEach((_, i) => labelIndices.add(i));
+      } else {
+        for (let i = 0; i < maxLabels; i++) {
+          labelIndices.add(Math.round((i / (maxLabels - 1)) * (pts.length - 1)));
+        }
+      }
+
+      let xLabelsSvg = '';
+      pts.forEach((p, i) => {
+        if (!labelIndices.has(i)) return;
+        const text = sameDay ? formatShortTime(p.entry.timestamp) : formatShortDate(p.entry.timestamp);
+        xLabelsSvg += `<text x="${p.x.toFixed(1)}" y="${H - 12}" text-anchor="middle" fill="#71717a" font-size="11">${text}</text>`;
+      });
+
+      let lineAreaSvg = '';
+      if (pts.length >= 2) {
+        const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+        const areaPath = `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${(pad.top + plotH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(pad.top + plotH).toFixed(1)} Z`;
+        lineAreaSvg = `
+          <defs>
+            <linearGradient id="loadGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#2563eb" stop-opacity="0.16"/>
+              <stop offset="100%" stop-color="#2563eb" stop-opacity="0.01"/>
+            </linearGradient>
+          </defs>
+          <path d="${areaPath}" fill="url(#loadGrad)"/>
+          <path d="${linePath}" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        `;
+      }
+
+      const dotsSvg = pts.map((p, i) => {
+        const xPct = (p.x / W) * 100;
+        const yPct = (p.y / H) * 100;
+        const dt = escapeHtml(formatDateTime(p.entry.timestamp));
+        const wt = `${formatWeight(p.entry.weight)} kg`;
+        return `
+          <g>
+            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="#ffffff" stroke="#2563eb" stroke-width="2.4"/>
+            <circle
+              cx="${p.x.toFixed(1)}"
+              cy="${p.y.toFixed(1)}"
+              r="16"
+              fill="transparent"
+              style="cursor:pointer;"
+              tabindex="0"
+              onmouseenter="showChartTooltip(${xPct.toFixed(2)}, ${yPct.toFixed(2)}, '${wt}', '${dt}')"
+              onfocus="showChartTooltip(${xPct.toFixed(2)}, ${yPct.toFixed(2)}, '${wt}', '${dt}')"
+              onmouseleave="hideChartTooltip()"
+              onblur="hideChartTooltip()"
+              onclick="showChartTooltip(${xPct.toFixed(2)}, ${yPct.toFixed(2)}, '${wt}', '${dt}')"
+            />
+          </g>
+        `;
+      }).join('');
+
+      const note = hist.length === 1
+        ? `<div class="chart-note">Primeiro registro salvo. Altere a carga novamente depois para ver a linha de evolução.</div>`
+        : `<div class="chart-note">Passe o mouse ou toque em cada ponto para ver a data e a carga exatas.</div>`;
+
+      return `
+        <div class="card chart-card">
+          <div class="chart-head">
+            <h3>${escapeHtml(ex.name)}</h3>
+            <span>${escapeHtml(ex.category)} · em kg</span>
+          </div>
+          <div class="chart-wrap">
+            <svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Gráfico de evolução de carga">
+              ${gridSvg}
+              ${lineAreaSvg}
+              ${dotsSvg}
+              ${xLabelsSvg}
+            </svg>
+            <div id="chartTooltip" class="chart-tooltip"></div>
+          </div>
+          ${note}
+        </div>
+      `;
+    }
+
+    function showChartTooltip(xPct, yPct, weightText, dateText) {
+      const tip = document.getElementById('chartTooltip');
+      if (!tip) return;
+      tip.innerHTML = `<strong>${weightText}</strong><span>${dateText}</span>`;
+      const clampedX = Math.max(12, Math.min(88, xPct));
+      tip.style.left = `${clampedX}%`;
+      tip.style.top = `${yPct}%`;
+      tip.classList.add('show');
+    }
+
+    function hideChartTooltip() {
+      const tip = document.getElementById('chartTooltip');
+      if (tip) tip.classList.remove('show');
+    }
+
+    function deleteHistoryEntry(exId, entryId) {
+      const hist = getHistory(exId).filter((item) => item.id !== entryId);
+      if (hist.length) state.history[exId] = hist;
+      else delete state.history[exId];
+      persist();
+      renderProgress();
+      showToast('Registro excluído do histórico.');
+    }
+
+    // ---------- EVENTOS ----------
+    document.getElementById('workoutNameInput').addEventListener('input', (e) => {
+      draft.name = e.target.value;
+      hideFormError();
     });
 
-    render();
+    document.getElementById('exerciseSearch').addEventListener('input', (e) => {
+      draft.search = e.target.value;
+      renderExerciseLibrary();
+    });
+
+    document.getElementById('progressSelect').addEventListener('change', (e) => {
+      selectedProgressId = e.target.value;
+      renderProgress();
+    });
+
+    // Inicialização
+    renderWorkouts();
   </script>
 </body>
 </html>
