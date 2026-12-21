@@ -1,4 +1,4 @@
-/* Planejamento de Academia — Mobile-First Layout, Conquistas, Vales (regra da foto), Backup/WhatsApp, Navegação Simplificada & Tour */
+/* Planejamento de Academia — Mobile-First, Aba Conquistas/Vales (com Histórico & WhatsApp), Filtro em Evolução, Montar otimizado, Ajustes & Tour */
 (function () {
   'use strict';
 
@@ -10,16 +10,14 @@
   const DEFAULT_VALES = [
     { id: 'v_sobremesa', title: '4 treinos no mês', reward: 'Vale sobremesa ou açaí escolhida por você', metric: 'month_workouts', target: 4, redeemedAt: null },
     { id: 'v_filme', title: '8 treinos no mês', reward: 'Vale noite de filme com seu lanche favorito', metric: 'month_workouts', target: 8, redeemedAt: null },
-    { id: 'v_jantar', title: '12 treinos no mês', reward: 'Vale jantar especial por minha conta', metric: 'month_workouts', target: 12, redeemedAt: null },
-    { id: 'v_minion', title: 'Achou a surpresa', reward: 'Vale massagem relaxante pós-treino', metric: 'minion', target: 1, redeemedAt: null }
+    { id: 'v_jantar', title: '12 treinos no mês', reward: 'Vale jantar especial por minha conta', metric: 'month_workouts', target: 12, redeemedAt: null }
   ];
 
   const METRIC_LABELS = {
     month_workouts: 'Treinos no mês',
     total_workouts: 'Treinos no total',
     streak: 'Sequência seguida',
-    prs: 'Recordes (PR)',
-    minion: 'Achou o Minion'
+    prs: 'Recordes (PR)'
   };
 
   function ensureRewardsState() {
@@ -34,8 +32,21 @@
       };
       changed = true;
     }
-    if (!Array.isArray(state.rewards.vales)) { state.rewards.vales = DEFAULT_VALES.map((v) => ({ ...v })); changed = true; }
-    if (!Array.isArray(state.rewards.unlockedIds)) { state.rewards.unlockedIds = []; changed = true; }
+    if (!Array.isArray(state.rewards.vales)) {
+      state.rewards.vales = DEFAULT_VALES.map((v) => ({ ...v }));
+      changed = true;
+    } else {
+      // Remove definitivamente o vale "Achou o Minion" da lista de vales
+      const filtered = state.rewards.vales.filter((v) => v && v.id !== 'v_minion' && v.metric !== 'minion');
+      if (filtered.length !== state.rewards.vales.length) {
+        state.rewards.vales = filtered;
+        changed = true;
+      }
+    }
+    if (!Array.isArray(state.rewards.unlockedIds)) {
+      state.rewards.unlockedIds = [];
+      changed = true;
+    }
     if (changed) persist();
   }
 
@@ -44,6 +55,33 @@
   }
   function isActive(ci) {
     return ci && (ci.status === 'done' || ci.status === 'light');
+  }
+  function normTxt(str) {
+    if (typeof normalize === 'function') return normalize(str);
+    return String(str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  }
+
+  // ---------- MENSAGENS WHATSAPP (SEM NÚMERO FIXO) ----------
+  function openWhatsAppText(msg) {
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+  }
+  function buildValeCreatedMsg(v) {
+    const metaTxt = `${METRIC_LABELS[v.metric] || v.metric}: meta ${v.target}`;
+    return (
+      `🎁 Novo vale criado no app de treinos!\n\n` +
+      `✨ Meta: *${v.title}*\n` +
+      `🎉 Prêmio: *${v.reward}*\n` +
+      `🎯 Como ganhar: ${metaTxt}\n\n` +
+      `📸 Regra oficial: ${PHOTO_RULE}`
+    );
+  }
+  function buildValeRedeemMsg(v) {
+    return (
+      `🎉 Resgatei um vale no app de treinos!\n\n` +
+      `✨ Meta batida: *${v.title}*\n` +
+      `🎁 Prêmio: *${v.reward}*\n\n` +
+      `📸 ${PHOTO_RULE}`
+    );
   }
 
   // ---------- MÉTRICAS & CONQUISTAS ----------
@@ -75,9 +113,9 @@
     });
 
     const extraItems = Array.isArray(state.dailyExtraItems) ? state.dailyExtraItems : [];
-    const fullExtraDay = extraItems.length > 0 && Object.values(state.dailyExtras || {}).some((map) =>
-      map && extraItems.every((it) => Boolean(map[it.id]))
-    );
+    const fullExtraDays = extraItems.length > 0
+      ? Object.values(state.dailyExtras || {}).filter((map) => map && extraItems.every((it) => Boolean(map[it.id]))).length
+      : 0;
 
     return {
       total_workouts: totalWorkouts,
@@ -86,25 +124,36 @@
       prs: prCount,
       minion: state.rewards.minionFound ? 1 : 0,
       lightDays,
-      fullExtraDay
+      fullExtraDays
     };
   }
 
   function buildBadges(mt) {
-    return [
-      { id: 'b_first', icon: '🌱', title: 'Primeiro passo', desc: 'Primeiro check-in de treino.', unlocked: mt.total_workouts >= 1 },
-      { id: 'b_str3', icon: '🔥', title: '3 no foco', desc: 'Sequência de 3 treinos.', unlocked: mt.streak >= 3 },
-      { id: 'b_str5', icon: '💪', title: '5 seguidos', desc: 'Sequência de 5 treinos.', unlocked: mt.streak >= 5 },
-      { id: 'b_str10', icon: '⚡', title: 'Imparável', desc: 'Sequência de 10 treinos.', unlocked: mt.streak >= 10 },
-      { id: 'b_pr1', icon: '🏆', title: 'Primeiro PR', desc: 'Bateu seu 1º recorde.', unlocked: mt.prs >= 1 },
-      { id: 'b_pr5', icon: '👑', title: 'Colecionadora', desc: 'Bateu 5 recordes.', unlocked: mt.prs >= 5 },
-      { id: 'b_m8', icon: '📅', title: '8 no mês', desc: '8 dias ativos neste mês.', unlocked: mt.month_workouts >= 8 },
-      { id: 'b_m12', icon: '✨', title: 'Mês brilhante', desc: '12 dias ativos neste mês.', unlocked: mt.month_workouts >= 12 },
-      { id: 'b_t20', icon: '🚀', title: '20 treinos', desc: '20 treinos no total.', unlocked: mt.total_workouts >= 20 },
-      { id: 'b_light', icon: '🌿', title: 'Sem culpa', desc: 'Usou o modo Dia leve.', unlocked: mt.lightDays >= 1 },
-      { id: 'b_extra', icon: '💧', title: 'Completona', desc: 'Fez todos os extras do dia.', unlocked: mt.fullExtraDay },
-      { id: 'b_minion', icon: '💛', title: 'Segredo fofo', desc: 'Achou o easter egg!', unlocked: mt.minion >= 1 }
+    const raw = [
+      { id: 'b_first', icon: '🌱', title: 'Primeiro passo', desc: 'Primeiro check-in de treino.', cur: mt.total_workouts, target: 1, unit: 'treino' },
+      { id: 'b_str3', icon: '🔥', title: '3 no foco', desc: 'Sequência de 3 treinos.', cur: mt.streak, target: 3, unit: 'seguidos' },
+      { id: 'b_str5', icon: '💪', title: '5 seguidos', desc: 'Sequência de 5 treinos.', cur: mt.streak, target: 5, unit: 'seguidos' },
+      { id: 'b_str10', icon: '⚡', title: 'Imparável', desc: 'Sequência de 10 treinos.', cur: mt.streak, target: 10, unit: 'seguidos' },
+      { id: 'b_pr1', icon: '🏆', title: 'Primeiro PR', desc: 'Bateu seu 1º recorde.', cur: mt.prs, target: 1, unit: 'recorde' },
+      { id: 'b_pr5', icon: '👑', title: 'Colecionadora', desc: 'Bateu 5 recordes.', cur: mt.prs, target: 5, unit: 'recordes' },
+      { id: 'b_m8', icon: '📅', title: '8 no mês', desc: '8 dias ativos neste mês.', cur: mt.month_workouts, target: 8, unit: 'no mês' },
+      { id: 'b_m12', icon: '✨', title: 'Mês brilhante', desc: '12 dias ativos neste mês.', cur: mt.month_workouts, target: 12, unit: 'no mês' },
+      { id: 'b_t20', icon: '🚀', title: '20 treinos', desc: '20 treinos no total.', cur: mt.total_workouts, target: 20, unit: 'treinos' },
+      { id: 'b_light', icon: '🌿', title: 'Sem culpa', desc: 'Usou o modo Dia leve.', cur: mt.lightDays, target: 1, unit: 'dia leve' },
+      { id: 'b_extra', icon: '💧', title: 'Completona', desc: 'Fez todos os extras do dia.', cur: mt.fullExtraDays, target: 1, unit: 'dia completo' },
+      { id: 'b_minion', icon: '💛', title: 'Segredo fofo', desc: 'Achou o easter egg!', cur: mt.minion, target: 1, unit: 'segredo' }
     ];
+    return raw.map((b) => ({
+      ...b,
+      unlocked: b.cur >= b.target,
+      pct: Math.min(100, Math.round((Math.min(b.cur, b.target) / b.target) * 100))
+    }));
+  }
+
+  function countReadyVales() {
+    ensureRewardsState();
+    const mt = computeMetrics();
+    return state.rewards.vales.filter((v) => !v.redeemedAt && (mt[v.metric] || 0) >= v.target).length;
   }
 
   function checkNewUnlocks() {
@@ -115,9 +164,10 @@
       newly.forEach((b) => state.rewards.unlockedIds.push(b.id));
       persist();
       const first = newly[0];
-      setTimeout(() => showToast(`${first.icon} Conquista: ${first.title}! Veja em Evolução.`), 420);
+      setTimeout(() => showToast(`${first.icon} Conquista: ${first.title}! Veja em Conquistas.`), 420);
     }
-    if (activeTab === 'progress') renderAchievementsSection();
+    updateRewardsNavBadge();
+    if (activeTab === 'rewards') renderRewardsPanel();
   }
 
   const eeModal = document.getElementById('eeModalBackdrop');
@@ -139,7 +189,25 @@
   let lastBuildSubTab = 'workouts';
   let deferredInstall = null;
   let valeModalId = null;
+  let createdValeModalId = null;
+  let historyModalOpen = false;
+  let badgeFilter = 'all'; // all | progress | unlocked
   let tourStep = 0;
+
+  // Filtro da aba Evolução
+  const progFilter = { query: '', category: '', onlyWithHistory: false };
+  let progAllOptions = [];
+  let progPlaceholder = null;
+  let isEnhancingProgress = false;
+
+  // Otimização da aba Montar (#panel-builder)
+  let builderCatalogExpanded = false;
+  let builderFilterQuery = '';
+  let builderFilterCat = '';
+  let cachedBuilderCatalog = null;
+  let cachedBuilderSelList = null;
+  let builderRaf = null;
+  let isEnhancingBuilder = false;
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -147,7 +215,7 @@
     if (activeTab === 'settings') renderSettingsPanel();
   });
 
-  // ---------- ESTILOS (MOBILE-FIRST + FIXES DE LAYOUT) ----------
+  // ---------- ESTILOS ----------
   const style = document.createElement('style');
   style.textContent = `
     html, body {
@@ -165,24 +233,25 @@
     .ca-nav {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
       background: var(--tabs-bg, var(--surface-subtle));
       padding: 4px;
       border-radius: 13px;
     }
     .ca-nav-btn {
+      position: relative;
       border: none;
       background: transparent;
       color: var(--text-secondary);
       font-family: inherit;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 600;
-      padding: 7px 14px;
+      padding: 7px 12px;
       border-radius: 9px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       white-space: nowrap;
       transition: all 0.14s;
     }
@@ -192,8 +261,32 @@
       color: var(--accent);
       box-shadow: 0 2px 8px rgba(0,0,0,0.08);
     }
+    .ca-nav-btn .lbl-mob { display: none; }
+    .ca-nav-dot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: var(--on-accent, #fff);
+      font-size: 0.62rem;
+      font-weight: 800;
+      line-height: 1;
+    }
 
-    /* Sub-barra limpa em Montar: apenas Treinos e Semana */
+    /* Botão verde WhatsApp */
+    .ca-btn-wa {
+      background: #16a34a !important;
+      border-color: #16a34a !important;
+      color: #fff !important;
+      font-weight: 700 !important;
+    }
+    .ca-btn-wa:hover { background: #15803d !important; border-color: #15803d !important; }
+
+    /* Sub-barra limpa em Montar */
     .ca-subnav {
       display: none;
       align-items: center;
@@ -233,13 +326,172 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 12px;
+      gap: 8px;
+      margin-bottom: 10px;
       flex-wrap: wrap;
     }
-    .ca-back-hint {
-      font-size: 0.78rem;
+    .ca-back-hint { font-size: 0.78rem; color: var(--text-muted); }
+
+    /* Barra de atalhos rápidos dentro de Montar > Editar/Criar */
+    .ca-builder-jump {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0 0 12px;
+      padding: 7px;
+      border-radius: 13px;
+      background: var(--header-bg, var(--surface));
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .ca-builder-jump::-webkit-scrollbar { display: none; }
+    .ca-jump-pill {
+      flex: 1 0 auto;
+      min-height: 36px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .ca-jump-pill:active,
+    .ca-jump-pill.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Catálogo compacto com scroll interno (evita rolar a página inteira) */
+    .ca-cat-scroll {
+      max-height: 44dvh !important;
+      overflow-y: auto !important;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid var(--border) !important;
+      border-radius: 14px !important;
+      padding: 8px !important;
+      background: var(--bg) !important;
+    }
+    .ca-cat-scroll.expanded {
+      max-height: none !important;
+      overflow-y: visible !important;
+    }
+    .ca-builder-filter-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-bottom: 8px;
+    }
+    .ca-chip-row-scroll {
+      display: flex !important;
+      flex-wrap: nowrap !important;
+      overflow-x: auto !important;
+      gap: 6px !important;
+      padding-bottom: 2px !important;
+      scrollbar-width: none !important;
+      -webkit-overflow-scrolling: touch;
+    }
+    .ca-chip-row-scroll::-webkit-scrollbar { display: none; }
+    .ca-chip-row-scroll > * { flex-shrink: 0 !important; }
+
+    /* Itens da lista "Selecionados" bem destacados entre si */
+    .ca-sel-list {
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 18px !important;
+      padding-top: 12px !important;
+    }
+    .ca-sel-item {
+      position: relative !important;
+      margin: 0 !important;
+      padding: 16px 12px 12px !important;
+      border-radius: 14px !important;
+      border: 1.5px solid var(--border-strong) !important;
+      border-left: 4px solid var(--accent) !important;
+      background: var(--surface) !important;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06) !important;
+      overflow: visible !important;
+    }
+    .ca-sel-item:nth-child(even) {
+      background: var(--bg) !important;
+      border-left-color: var(--accent-hover, var(--accent)) !important;
+    }
+    .ca-sel-item[data-sel-idx]::before {
+      content: "Exercício " attr(data-sel-idx);
+      position: absolute;
+      top: -10px;
+      left: 12px;
+      background: var(--accent);
+      color: var(--on-accent, #fff);
+      font-size: 0.65rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 2px 9px;
+      border-radius: 999px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+      line-height: 1.3;
+      z-index: 2;
+      pointer-events: none;
+    }
+    .ca-sel-item:nth-child(even)[data-sel-idx]::before {
+      background: var(--text-secondary);
+    }
+
+    /* Filtro da aba Evolução */
+    .ca-prog-filter {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding: 11px 12px;
+      border-radius: 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+    .ca-prog-filter-top {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+    }
+    .ca-prog-filter-top .input {
+      flex: 1;
+      min-width: 0;
+    }
+    .ca-prog-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.74rem;
       color: var(--text-muted);
+    }
+    .ca-prog-clear {
+      border: none;
+      background: transparent;
+      color: var(--accent);
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0;
+      text-decoration: underline;
     }
 
     /* Aviso de backup */
@@ -258,8 +510,8 @@
       flex-wrap: wrap;
     }
 
-    /* Conquistas & Vales */
-    .ca-section { margin-top: 18px; display: flex; flex-direction: column; gap: 14px; }
+    /* Aba Conquistas & Vales */
+    .ca-section { display: flex; flex-direction: column; gap: 14px; }
     .ca-photo-banner {
       padding: 12px 14px;
       border-radius: 14px;
@@ -267,7 +519,7 @@
       border: 1.5px solid var(--accent-border, var(--accent));
       color: var(--accent);
       font-family: var(--font-display, inherit);
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       font-weight: 700;
       display: flex;
       align-items: center;
@@ -275,8 +527,8 @@
     }
     .ca-vales-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+      gap: 11px;
       margin-top: 12px;
     }
     .ca-vale-card {
@@ -288,43 +540,85 @@
       flex-direction: column;
       gap: 8px;
     }
-    .ca-vale-card.ready { border-color: var(--accent); background: var(--accent-soft); }
-    .ca-vale-card.redeemed { border-color: var(--success-border); background: var(--success-soft); }
-    .ca-vale-title { font-family: var(--font-display, inherit); font-size: 0.95rem; font-weight: 700; color: var(--text); }
-    .ca-vale-reward { font-size: 0.84rem; color: var(--text-secondary); line-height: 1.4; }
+    .ca-vale-card.ready {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 4px 14px var(--accent-shadow, rgba(0,0,0,0.08));
+    }
+    .ca-vale-title { font-family: var(--font-display, inherit); font-size: 0.96rem; font-weight: 700; color: var(--text); }
+    .ca-vale-reward { font-size: 0.85rem; color: var(--text-secondary); line-height: 1.4; }
     .ca-vale-rule { font-size: 0.72rem; font-weight: 700; color: var(--accent); display: inline-flex; align-items: center; gap: 4px; }
-    .ca-vale-bar { height: 6px; border-radius: 999px; background: var(--surface-subtle); overflow: hidden; }
-    .ca-vale-fill { height: 100%; background: var(--btn-grad, var(--accent)); border-radius: 999px; }
+    .ca-vale-bar { height: 7px; border-radius: 999px; background: var(--surface-subtle); overflow: hidden; }
+    .ca-vale-fill { height: 100%; background: var(--btn-grad, var(--accent)); border-radius: 999px; transition: width 0.25s ease; }
 
+    .ca-badge-summary-bar {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      overflow: hidden;
+      margin-top: 10px;
+    }
+    .ca-badge-summary-fill {
+      height: 100%;
+      background: var(--btn-grad, var(--accent));
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
     .ca-badges-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
-      gap: 9px;
+      grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+      gap: 10px;
       margin-top: 12px;
     }
     .ca-badge {
       background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 13px;
-      padding: 11px 8px;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 10px;
       text-align: center;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 4px;
-      opacity: 0.56;
-      filter: grayscale(0.65);
+      gap: 5px;
+      opacity: 0.88;
     }
+    .ca-badge:not(.unlocked) .ca-badge-icon { filter: grayscale(0.55); opacity: 0.78; }
     .ca-badge.unlocked {
       opacity: 1;
-      filter: none;
       background: var(--surface);
-      border-color: var(--accent-border, var(--accent));
+      border-color: var(--accent);
       box-shadow: var(--shadow-sm);
     }
-    .ca-badge-icon { font-size: 1.55rem; line-height: 1.1; }
-    .ca-badge-title { font-size: 0.8rem; font-weight: 700; color: var(--text); }
-    .ca-badge-desc { font-size: 0.7rem; color: var(--text-muted); line-height: 1.3; }
+    .ca-badge-icon { font-size: 1.6rem; line-height: 1.1; }
+    .ca-badge-title { font-size: 0.82rem; font-weight: 700; color: var(--text); }
+    .ca-badge-desc { font-size: 0.71rem; color: var(--text-muted); line-height: 1.3; }
+    .ca-badge-prog {
+      width: 100%;
+      margin-top: auto;
+      padding-top: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .ca-badge-pbar {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      overflow: hidden;
+    }
+    .ca-badge-pfill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--btn-grad, var(--accent));
+    }
+    .ca-badge.unlocked .ca-badge-pfill { background: var(--success); }
+    .ca-badge-plbl {
+      font-size: 0.69rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .ca-badge.unlocked .ca-badge-plbl { color: var(--success); }
 
     /* Ajustes */
     .ca-settings-stack { display: flex; flex-direction: column; gap: 13px; }
@@ -352,13 +646,13 @@
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 11px;
-      padding: 9px 12px;
+      padding: 10px 12px;
       font-size: 0.83rem;
       flex-wrap: wrap;
     }
     .ca-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 
-    /* Modais: Vale & Tour */
+    /* Modais */
     .ca-backdrop {
       position: fixed;
       inset: 0;
@@ -374,16 +668,46 @@
     .ca-backdrop.open { display: flex; }
     .ca-modal {
       width: 100%;
-      max-width: 420px;
+      max-width: 440px;
+      max-height: 88dvh;
+      overflow-y: auto;
       background: var(--surface);
       border: 1.5px solid var(--accent-border, var(--border));
       border-radius: 22px;
-      padding: 24px 20px;
+      padding: 22px 20px;
       text-align: center;
       box-shadow: var(--shadow-lg, 0 24px 60px rgba(0,0,0,0.32));
       display: flex;
       flex-direction: column;
       gap: 12px;
+    }
+    .ca-msg-preview {
+      text-align: left;
+      white-space: pre-wrap;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      color: var(--text-secondary);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+    }
+    .ca-hist-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      text-align: left;
+      max-height: 55dvh;
+      overflow-y: auto;
+    }
+    .ca-hist-item {
+      background: var(--success-soft);
+      border: 1px solid var(--success-border);
+      border-radius: 13px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
     }
     .ca-tour-dots { display: flex; justify-content: center; gap: 6px; }
     .ca-tour-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--surface-subtle); }
@@ -395,37 +719,20 @@
 
     /* ============ POLIMENTO MOBILE REAL (<= 680px) ============ */
     @media (max-width: 680px) {
-      /* Cabeçalho compacto sem quebrar */
       .header {
         padding: 10px 14px !important;
         gap: 8px !important;
         flex-wrap: nowrap !important;
       }
-      .header-right {
-        gap: 6px !important;
-        flex-shrink: 0;
-      }
+      .header-right { gap: 6px !important; flex-shrink: 0; }
       .header-right > button:not(#caTourBtn):not(#temaNavBtn) { display: none !important; }
-      #caTourBtn, #temaNavBtn {
-        min-height: 36px;
-        padding: 0 10px;
-        font-size: 0.78rem;
-      }
+      #caTourBtn, #temaNavBtn { min-height: 36px; padding: 0 10px; font-size: 0.78rem; }
 
-      /* Impede auto-zoom no iPhone Safari */
-      input, select, textarea, .input, .select {
-        font-size: 16px !important;
-      }
+      input, select, textarea, .input, .select { font-size: 16px !important; }
       .btn { min-height: 40px; }
 
-      /* Espaço lateral máximo e respiro pra barra inferior + iOS home bar */
-      .main {
-        padding: 12px 12px calc(114px + env(safe-area-inset-bottom)) !important;
-      }
-      .card {
-        padding: 14px !important;
-        border-radius: 16px !important;
-      }
+      .main { padding: 12px 12px calc(114px + env(safe-area-inset-bottom)) !important; }
+      .card { padding: 14px !important; border-radius: 16px !important; }
       .section-head {
         flex-direction: column !important;
         align-items: stretch !important;
@@ -433,18 +740,9 @@
       }
       .section-head h2 { font-size: 1.25rem !important; }
 
-      /* Hero da aba Treinar empilhado com alvos grandes */
-      .hoje-hero-head {
-        flex-direction: column !important;
-        align-items: stretch !important;
-        gap: 12px !important;
-      }
-      .hoje-checkin-group {
-        display: flex !important;
-        flex-wrap: wrap !important;
-        gap: 6px !important;
-        width: 100% !important;
-      }
+      /* Hero da aba Treinar */
+      .hoje-hero-head { flex-direction: column !important; align-items: stretch !important; gap: 12px !important; }
+      .hoje-checkin-group { display: flex !important; flex-wrap: wrap !important; gap: 6px !important; width: 100% !important; }
       .hoje-checkin-group .btn {
         flex: 1 1 30% !important;
         min-width: 0 !important;
@@ -467,7 +765,7 @@
         font-size: 0.78rem !important;
       }
 
-      /* Lista de exercícios em cartões verticais fáceis de tocar */
+      /* Lista de exercícios */
       .hoje-ex-row {
         flex-direction: column !important;
         align-items: stretch !important;
@@ -476,15 +774,8 @@
         border-radius: 14px !important;
       }
       .hoje-ex-info { width: 100% !important; min-width: 0 !important; }
-      .hoje-ex-name {
-        flex-wrap: wrap !important;
-        gap: 6px !important;
-        font-size: 0.96rem !important;
-      }
-      .help-btn {
-        min-width: 30px !important;
-        min-height: 30px !important;
-      }
+      .hoje-ex-name { flex-wrap: wrap !important; gap: 6px !important; font-size: 0.96rem !important; }
+      .help-btn { min-width: 30px !important; min-height: 30px !important; }
       .ex-controls {
         width: 100% !important;
         display: flex !important;
@@ -493,21 +784,11 @@
         justify-content: space-between !important;
         gap: 6px !important;
       }
-      .ex-controls .te-qty-wrap {
-        flex: 1 1 auto;
-        min-width: 140px;
-      }
-      .ex-controls .te-qty-wrap input {
-        width: 68px !important;
-        min-height: 38px !important;
-        text-align: center !important;
-      }
-      .ex-controls .save-load-btn {
-        min-height: 38px !important;
-        padding: 0 12px !important;
-      }
+      .ex-controls .te-qty-wrap { flex: 1 1 auto; min-width: 140px; }
+      .ex-controls .te-qty-wrap input { width: 68px !important; min-height: 38px !important; text-align: center !important; }
+      .ex-controls .save-load-btn { min-height: 38px !important; padding: 0 12px !important; }
 
-      /* Calendário 2 semanas compacto (zero overflow em 360px) */
+      /* Calendários compactos */
       .hoje-cal-grid { gap: 3px !important; }
       .hoje-cal-grid .hoje-cell {
         padding: 5px 2px !important;
@@ -516,10 +797,7 @@
         overflow: hidden !important;
         min-width: 0 !important;
       }
-      .hoje-cal-grid .hoje-cell-top {
-        font-size: 0.72rem !important;
-        gap: 2px !important;
-      }
+      .hoje-cal-grid .hoje-cell-top { font-size: 0.72rem !important; gap: 2px !important; }
       .hoje-cal-grid .hoje-cell .tag,
       .hoje-cal-grid .hoje-cell-pill,
       .hoje-cal-grid .hoje-pill {
@@ -530,11 +808,7 @@
         font-size: 0.56rem !important;
         padding: 1px 3px !important;
       }
-      .hoje-cal-head, .hoje-weekdays {
-        font-size: 0.6rem !important;
-      }
-
-      /* Calendário mensal da aba Evolução */
+      .hoje-cal-head, .hoje-weekdays { font-size: 0.6rem !important; }
       .tp-month-card .tp-mgrid { gap: 3px !important; }
       .tp-month-card .tp-mcell {
         padding: 4px 2px !important;
@@ -544,12 +818,12 @@
         border-radius: 8px !important;
       }
 
-      /* Cards de Vales e Conquistas */
+      /* Grids no celular */
       .ca-vales-grid { grid-template-columns: 1fr !important; }
-      .ca-badges-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+      .ca-badges-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
       .ca-form-grid { grid-template-columns: 1fr !important; }
 
-      /* Bottom Navigation Bar estilo app nativo */
+      /* Bottom Navigation Bar com 5 abas bem ajustadas */
       .ca-nav {
         position: fixed;
         left: 0;
@@ -557,39 +831,49 @@
         bottom: 0;
         z-index: 50;
         border-radius: 20px 20px 0 0;
-        padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
+        padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
         background: var(--header-bg, var(--surface));
         backdrop-filter: blur(16px);
         -webkit-backdrop-filter: blur(16px);
         border-top: 1px solid var(--border);
         box-shadow: 0 -8px 26px rgba(0,0,0,0.09);
         justify-content: space-around;
-        gap: 2px;
+        gap: 1px;
       }
       .ca-nav-btn {
-        flex: 1;
+        flex: 1 1 0;
+        min-width: 0;
         flex-direction: column;
         justify-content: center;
         gap: 2px;
-        padding: 6px 4px;
+        padding: 5px 2px;
         min-height: 52px;
-        font-size: 0.69rem;
-        border-radius: 13px;
+        font-size: 0.62rem;
+        letter-spacing: -0.015em;
+        border-radius: 12px;
         box-shadow: none !important;
         background: transparent !important;
       }
+      .ca-nav-btn .lbl-desk { display: none; }
+      .ca-nav-btn .lbl-mob { display: inline; }
       .ca-nav-btn span.ic {
-        font-size: 1.2rem;
+        font-size: 1.15rem;
         line-height: 1;
-        padding: 3px 12px;
+        padding: 3px 9px;
         border-radius: 999px;
         transition: background 0.15s;
       }
-      .ca-nav-btn.active span.ic {
-        background: var(--accent-soft);
+      .ca-nav-btn.active span.ic { background: var(--accent-soft); }
+      .ca-nav-dot {
+        position: absolute;
+        top: 4px;
+        right: 12%;
+        min-width: 15px;
+        height: 15px;
+        font-size: 0.6rem;
       }
 
-      /* Timer, Minion e Toast posicionados com safe-area real */
+      /* Timer, Minion e Toast */
       #tpTimerWrap {
         bottom: calc(76px + env(safe-area-inset-bottom)) !important;
         left: 10px !important;
@@ -615,19 +899,19 @@
         z-index: 100 !important;
       }
 
-      /* Modais de Vale & Tour como bottom sheet */
+      /* Modais como bottom sheet */
       .ca-backdrop { padding: 0; align-items: flex-end; }
       .ca-modal {
         max-width: 100%;
         border-radius: 24px 24px 0 0;
-        padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
+        padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
         border-bottom: none;
       }
     }
   `;
   document.head.appendChild(style);
 
-  // ---------- INJETA NAVEGAÇÃO (4 MOMENTOS), SUB-BAR (2 OPÇÕES), VOLTAR & MODAIS ----------
+  // ---------- INJETA NAVEGAÇÃO (5 ABAS), SUB-BAR, PAINÉIS & MODAIS ----------
   const headerEl = document.querySelector('.header');
   const headerRight = document.querySelector('.header-right');
 
@@ -639,18 +923,14 @@
     <button type="button" class="ca-nav-btn" data-group="today" onclick="switchTab('today')"><span class="ic">🏋️</span><span>Treinar</span></button>
     <button type="button" class="ca-nav-btn" data-group="build" onclick="CONQUISTAS.openBuild()"><span class="ic">🗂️</span><span>Montar</span></button>
     <button type="button" class="ca-nav-btn" data-group="progress" onclick="switchTab('progress')"><span class="ic">📈</span><span>Evolução</span></button>
+    <button type="button" class="ca-nav-btn" data-group="rewards" onclick="switchTab('rewards')"><span class="ic">🏆</span><span class="lbl-desk">Conquistas/Vales</span><span class="lbl-mob">Conquistas</span><span class="ca-nav-dot" id="caRewardsDot" style="display:none;">0</span></button>
     <button type="button" class="ca-nav-btn" data-group="settings" onclick="switchTab('settings')"><span class="ic">⚙️</span><span>Ajustes</span></button>
   `;
 
-  // Inserção segura (evita NotFoundError quando .header-right está dentro de wrapper)
   const tabsEl = document.querySelector('.header .tabs');
-  if (tabsEl && tabsEl.parentNode) {
-    tabsEl.parentNode.insertBefore(navBar, tabsEl);
-  } else if (headerRight && headerRight.parentNode) {
-    headerRight.parentNode.insertBefore(navBar, headerRight);
-  } else if (headerEl) {
-    headerEl.appendChild(navBar);
-  }
+  if (tabsEl && tabsEl.parentNode) tabsEl.parentNode.insertBefore(navBar, tabsEl);
+  else if (headerRight && headerRight.parentNode) headerRight.parentNode.insertBefore(navBar, headerRight);
+  else if (headerEl) headerEl.appendChild(navBar);
 
   if (headerRight && !document.getElementById('caTourBtn')) {
     const tBtn = document.createElement('button');
@@ -664,7 +944,6 @@
     headerRight.insertBefore(tBtn, headerRight.firstChild);
   }
 
-  // Sub-barra simplificada em Montar: apenas "Treinos" e "Semana"
   const mainRoot = document.getElementById('mainRoot');
   const subNav = document.createElement('div');
   subNav.id = 'buildSubNav';
@@ -675,7 +954,6 @@
   `;
   if (mainRoot) mainRoot.insertBefore(subNav, mainRoot.firstChild);
 
-  // Botão Voltar dentro do editor (#panel-builder) para não ficar perdida
   const builderPanel = document.getElementById('panel-builder');
   if (builderPanel && !document.getElementById('caBuilderBack')) {
     const bBack = document.createElement('div');
@@ -688,6 +966,15 @@
     builderPanel.insertBefore(bBack, builderPanel.firstChild);
   }
 
+  // Painel Conquistas / Vales
+  let rewardsPanel = document.getElementById('panel-rewards');
+  if (!rewardsPanel && mainRoot) {
+    rewardsPanel = document.createElement('section');
+    rewardsPanel.id = 'panel-rewards';
+    rewardsPanel.className = 'panel';
+    mainRoot.appendChild(rewardsPanel);
+  }
+
   // Painel Ajustes
   let settingsPanel = document.getElementById('panel-settings');
   if (!settingsPanel && mainRoot) {
@@ -697,7 +984,7 @@
     mainRoot.appendChild(settingsPanel);
   }
 
-  // Botão Voltar dentro de Tema
+  // Voltar dentro de Tema
   const themePanel = document.getElementById('panel-theme');
   if (themePanel && !document.getElementById('caThemeBack')) {
     const back = document.createElement('div');
@@ -707,26 +994,53 @@
     themePanel.insertBefore(back, themePanel.firstChild);
   }
 
+  // Remove qualquer resto antigo de conquistas na aba Evolução
+  const oldMountInProgress = document.getElementById('caAchievementsMount');
+  if (oldMountInProgress) oldMountInProgress.remove();
+
+  // Modais
   const valeBackdrop = document.createElement('div');
   valeBackdrop.id = 'caValeBackdrop';
   valeBackdrop.className = 'ca-backdrop';
   document.body.appendChild(valeBackdrop);
+
+  const createdValeBackdrop = document.createElement('div');
+  createdValeBackdrop.id = 'caCreatedValeBackdrop';
+  createdValeBackdrop.className = 'ca-backdrop';
+  document.body.appendChild(createdValeBackdrop);
+
+  const historyBackdrop = document.createElement('div');
+  historyBackdrop.id = 'caHistoryBackdrop';
+  historyBackdrop.className = 'ca-backdrop';
+  document.body.appendChild(historyBackdrop);
 
   const tourBackdrop = document.createElement('div');
   tourBackdrop.id = 'caTourBackdrop';
   tourBackdrop.className = 'ca-backdrop';
   document.body.appendChild(tourBackdrop);
 
+  function updateRewardsNavBadge() {
+    const dot = document.getElementById('caRewardsDot');
+    if (!dot) return;
+    const ready = countReadyVales();
+    if (ready > 0) {
+      dot.textContent = String(ready);
+      dot.style.display = 'inline-flex';
+    } else {
+      dot.style.display = 'none';
+    }
+  }
+
   function updateNavUI(tab) {
     const group =
       tab === 'today' ? 'today' :
       (tab === 'workouts' || tab === 'builder' || tab === 'calendar') ? 'build' :
-      tab === 'progress' ? 'progress' : 'settings';
+      tab === 'progress' ? 'progress' :
+      tab === 'rewards' ? 'rewards' : 'settings';
 
     navBar.querySelectorAll('.ca-nav-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.group === group);
     });
-    // Mostra a sub-barra apenas em Treinos e Semana (esconde dentro do editor)
     const showSub = tab === 'workouts' || tab === 'calendar';
     subNav.classList.toggle('show', showSub);
     if (showSub) {
@@ -734,108 +1048,552 @@
         b.classList.toggle('active', b.dataset.sub === tab);
       });
     }
+    updateRewardsNavBadge();
   }
 
-  // ---------- CONQUISTAS & VALES ----------
-  function renderAchievementsSection() {
-    const panel = document.getElementById('panel-progress');
-    if (!panel) return;
+  // ---------- ABA CONQUISTAS & VALES ----------
+  function renderRewardsPanel() {
+    if (!rewardsPanel) return;
     ensureRewardsState();
-    let mount = document.getElementById('caAchievementsMount');
-    if (!mount) {
-      mount = document.createElement('div');
-      mount.id = 'caAchievementsMount';
-      mount.className = 'ca-section';
-      panel.appendChild(mount);
-    }
 
     const mt = computeMetrics();
     const badges = buildBadges(mt);
     const unlockedCount = badges.filter((b) => b.unlocked).length;
+    const overallPct = Math.round((unlockedCount / Math.max(1, badges.length)) * 100);
 
-    const valesHtml = state.rewards.vales.length
-      ? `<div class="ca-vales-grid">${state.rewards.vales.map((v) => {
+    const activeVales = state.rewards.vales.filter((v) => !v.redeemedAt);
+    const redeemedVales = state.rewards.vales.filter((v) => Boolean(v.redeemedAt));
+
+    const visibleBadges = badges.filter((b) => {
+      if (badgeFilter === 'unlocked') return b.unlocked;
+      if (badgeFilter === 'progress') return !b.unlocked;
+      return true;
+    });
+
+    const valesHtml = activeVales.length
+      ? `<div class="ca-vales-grid">${activeVales.map((v) => {
           const cur = mt[v.metric] || 0;
-          const pct = Math.min(100, Math.round((cur / Math.max(1, v.target)) * 100));
-          const isReady = cur >= v.target && !v.redeemedAt;
-          const isRed = Boolean(v.redeemedAt);
+          const pct = Math.min(100, Math.round((Math.min(cur, v.target) / Math.max(1, v.target)) * 100));
+          const remaining = Math.max(0, v.target - cur);
+          const isReady = cur >= v.target;
           return `
-            <div class="ca-vale-card ${isRed ? 'redeemed' : isReady ? 'ready' : ''}">
+            <div class="ca-vale-card ${isReady ? 'ready' : ''}">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
                 <div class="ca-vale-title">🎁 ${escapeHtml(v.title)}</div>
-                <span class="tag">${v.metric === 'minion' ? (cur >= 1 ? 'Achou!' : 'Segredo') : `${Math.min(cur, v.target)}/${v.target}`}</span>
+                <span class="tag">${Math.min(cur, v.target)}/${v.target}</span>
               </div>
               <div class="ca-vale-reward">${escapeHtml(v.reward)}</div>
               <div class="ca-vale-rule">📸 ${PHOTO_RULE}</div>
               <div class="ca-vale-bar"><div class="ca-vale-fill" style="width:${pct}%;"></div></div>
-              ${isRed
-                ? `<div style="display:flex;justify-content:space-between;align-items:center;font-size:0.76rem;color:var(--success);font-weight:700;">
-                     <span>✓ Resgatado em ${new Date(v.redeemedAt).toLocaleDateString('pt-BR')}</span>
-                     <button type="button" style="border:none;background:transparent;font-size:0.72rem;color:var(--text-muted);cursor:pointer;text-decoration:underline;" onclick="CONQUISTAS.unredeemVale('${v.id}')">desfazer</button>
-                   </div>`
-                : isReady
-                  ? `<button type="button" class="btn btn-sm btn-primary" onclick="CONQUISTAS.openRedeemModal('${v.id}')">Resgatar vale 📸</button>`
-                  : `<span style="font-size:0.73rem;color:var(--text-muted);">${METRIC_LABELS[v.metric] || 'Meta'}: ${cur}/${v.target}</span>`
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.74rem;color:${isReady ? 'var(--accent)' : 'var(--text-muted)'};font-weight:${isReady ? '700' : '500'};">
+                <span>${isReady ? '🎉 Pronto para resgatar!' : `${METRIC_LABELS[v.metric] || 'Meta'} · faltam ${remaining}`}</span>
+                <span>${pct}%</span>
+              </div>
+              ${isReady
+                ? `<button type="button" class="btn btn-sm btn-primary" style="margin-top:2px;" onclick="CONQUISTAS.openRedeemModal('${v.id}')">Resgatar vale 📸</button>`
+                : ''
               }
             </div>
           `;
         }).join('')}</div>`
-      : `<p class="ca-set-desc" style="margin-top:8px;">Nenhum vale cadastrado ainda. Crie em <strong>Ajustes</strong>.</p>`;
+      : `<p class="ca-set-desc" style="margin-top:10px;">Nenhum vale disponível no momento. ${redeemedVales.length ? 'Veja os já resgatados no botão <strong>Histórico de vales</strong> ou ' : ''}Crie novos em <strong>Ajustes</strong>.</p>`;
 
-    mount.innerHTML = `
-      <div class="ca-photo-banner">
-        <span>📸</span>
-        <span>Regra oficial das conquistas e vales: ${PHOTO_RULE}</span>
+    rewardsPanel.innerHTML = `
+      <div class="section-head">
+        <div>
+          <h2>Conquistas & Vales</h2>
+          <p>Acompanhe seu progresso em medalhas e resgate seus prêmios.</p>
+        </div>
       </div>
 
-      <div class="card">
-        <div class="cal-subhead" style="margin-bottom:0;">
-          <h3>🎁 Vales-recompensa</h3>
-          <button type="button" class="btn btn-sm" onclick="switchTab('settings')">Editar</button>
+      <div class="ca-section">
+        <div class="ca-photo-banner">
+          <span>📸</span>
+          <span>Regra oficial das conquistas e vales: ${PHOTO_RULE}</span>
         </div>
-        ${valesHtml}
-      </div>
 
-      <div class="card">
-        <div class="cal-subhead" style="margin-bottom:0;">
-          <h3>🏅 Conquistas</h3>
-          <span>${unlockedCount}/${badges.length}</span>
-        </div>
-        <div class="ca-badges-grid">
-          ${badges.map((b) => `
-            <div class="ca-badge ${b.unlocked ? 'unlocked' : ''}">
-              <div class="ca-badge-icon">${b.icon}</div>
-              <div class="ca-badge-title">${escapeHtml(b.title)}</div>
-              <div class="ca-badge-desc">${escapeHtml(b.desc)}</div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <h3 style="font-size:1.02rem;font-weight:700;">🎁 Vales disponíveis</h3>
+              <p class="ca-set-desc">${activeVales.length} ativo${activeVales.length === 1 ? '' : 's'} · ao resgatar, vão para o histórico.</p>
             </div>
-          `).join('')}
+            <div class="btn-row" style="gap:6px;">
+              <button type="button" class="btn btn-sm" onclick="CONQUISTAS.openHistoryModal()">📜 Histórico (${redeemedVales.length})</button>
+              <button type="button" class="btn btn-sm" onclick="switchTab('settings')">Editar</button>
+            </div>
+          </div>
+          ${valesHtml}
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <h3 style="font-size:1.02rem;font-weight:700;">🏅 Conquistas</h3>
+              <p class="ca-set-desc">${unlockedCount} de ${badges.length} desbloqueadas (${overallPct}%)</p>
+            </div>
+          </div>
+          <div class="ca-badge-summary-bar"><div class="ca-badge-summary-fill" style="width:${overallPct}%;"></div></div>
+          <div class="ca-chip-row-scroll" style="margin-top:11px;">
+            <button type="button" class="chip ${badgeFilter === 'all' ? 'active' : ''}" onclick="CONQUISTAS.setBadgeFilter('all')">Todas (${badges.length})</button>
+            <button type="button" class="chip ${badgeFilter === 'progress' ? 'active' : ''}" onclick="CONQUISTAS.setBadgeFilter('progress')">Em andamento (${badges.length - unlockedCount})</button>
+            <button type="button" class="chip ${badgeFilter === 'unlocked' ? 'active' : ''}" onclick="CONQUISTAS.setBadgeFilter('unlocked')">Desbloqueadas (${unlockedCount})</button>
+          </div>
+          <div class="ca-badges-grid">
+            ${visibleBadges.length
+              ? visibleBadges.map((b) => `
+                <div class="ca-badge ${b.unlocked ? 'unlocked' : ''}">
+                  <div class="ca-badge-icon">${b.icon}</div>
+                  <div class="ca-badge-title">${escapeHtml(b.title)}</div>
+                  <div class="ca-badge-desc">${escapeHtml(b.desc)}</div>
+                  <div class="ca-badge-prog">
+                    <div class="ca-badge-pbar"><div class="ca-badge-pfill" style="width:${b.pct}%;"></div></div>
+                    <div class="ca-badge-plbl">${b.unlocked ? '✓ Desbloqueada' : `${Math.min(b.cur, b.target)}/${b.target} ${b.unit} (${b.pct}%)`}</div>
+                  </div>
+                </div>
+              `).join('')
+              : `<p class="ca-set-desc" style="grid-column:1/-1;padding:10px 0;">Nenhuma conquista nesse filtro ainda.</p>`
+            }
+          </div>
         </div>
       </div>
     `;
+    updateRewardsNavBadge();
   }
 
+  // Modal: Resgatar vale (com mensagem pronta pro WhatsApp + move pro histórico)
   function renderValeModal() {
     if (!valeModalId) { valeBackdrop.classList.remove('open'); return; }
     const v = state.rewards.vales.find((x) => x.id === valeModalId);
     if (!v) { valeModalId = null; valeBackdrop.classList.remove('open'); return; }
 
+    const msg = buildValeRedeemMsg(v);
     valeBackdrop.classList.add('open');
     valeBackdrop.innerHTML = `
       <div class="ca-modal" role="dialog" aria-modal="true">
-        <div style="font-size:2.4rem;line-height:1;">🎁📸</div>
+        <div style="font-size:2.3rem;line-height:1;">🎁📸</div>
         <h3 style="font-family:var(--font-display);font-size:1.22rem;font-weight:700;color:var(--accent);">Vale liberado!</h3>
         <div style="font-size:1rem;font-weight:700;color:var(--text);">${escapeHtml(v.reward)}</div>
-        <div class="ca-photo-banner" style="justify-content:center;">
-          <span>📸 ${PHOTO_RULE}</span>
-        </div>
-        <p style="font-size:0.82rem;color:var(--text-muted);">Mande a foto no WhatsApp para garantir o seu prêmio!</p>
+        <div class="ca-msg-preview">${escapeHtml(msg)}</div>
+        <p style="font-size:0.78rem;color:var(--text-muted);">Ao resgatar, este vale sai da lista ativa e vai para o <strong>Histórico de vales</strong>. No WhatsApp é só escolher o destinatário!</p>
         <div style="display:flex;flex-direction:column;gap:8px;">
-          <button type="button" class="btn btn-primary" onclick="CONQUISTAS.shareValeProof('${v.id}')">Enviar aviso no WhatsApp</button>
-          <button type="button" class="btn" onclick="CONQUISTAS.confirmRedeem('${v.id}')">Confirmar resgate ✓</button>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="CONQUISTAS.closeRedeemModal()">Fechar</button>
+          <button type="button" class="btn ca-btn-wa" onclick="CONQUISTAS.redeemAndShare('${v.id}')">📲 Resgatar e enviar no WhatsApp</button>
+          <button type="button" class="btn" onclick="CONQUISTAS.confirmRedeem('${v.id}')">Só resgatar agora ✓</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="CONQUISTAS.closeRedeemModal()">Cancelar</button>
         </div>
       </div>
     `;
+  }
+
+  // Modal: Avisar no WhatsApp logo após criar um novo vale
+  function renderCreatedValeModal() {
+    if (!createdValeModalId) { createdValeBackdrop.classList.remove('open'); return; }
+    const v = state.rewards.vales.find((x) => x.id === createdValeModalId);
+    if (!v) { createdValeModalId = null; createdValeBackdrop.classList.remove('open'); return; }
+
+    const msg = buildValeCreatedMsg(v);
+    createdValeBackdrop.classList.add('open');
+    createdValeBackdrop.innerHTML = `
+      <div class="ca-modal" role="dialog" aria-modal="true">
+        <div style="font-size:2.2rem;line-height:1;">✨🎁</div>
+        <h3 style="font-family:var(--font-display);font-size:1.18rem;font-weight:700;color:var(--text);">Vale criado!</h3>
+        <p style="font-size:0.82rem;color:var(--text-muted);">Quer mandar a mensagem no WhatsApp pra ficar combinadinho? É só escolher o destinatário lá.</p>
+        <div class="ca-msg-preview">${escapeHtml(msg)}</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button type="button" class="btn ca-btn-wa" onclick="CONQUISTAS.shareValeCreated('${v.id}'); CONQUISTAS.closeCreatedValeModal();">📲 Enviar no WhatsApp</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="CONQUISTAS.closeCreatedValeModal()">Agora não</button>
+        </div>
+      </div>
+    `;
+  }
+
+  // Modal: Histórico de vales resgatados
+  function renderHistoryModal() {
+    if (!historyModalOpen) { historyBackdrop.classList.remove('open'); return; }
+    ensureRewardsState();
+    const list = state.rewards.vales
+      .filter((v) => Boolean(v.redeemedAt))
+      .sort((a, b) => (b.redeemedAt || 0) - (a.redeemedAt || 0));
+
+    historyBackdrop.classList.add('open');
+    historyBackdrop.innerHTML = `
+      <div class="ca-modal" role="dialog" aria-modal="true">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;">
+          <div>
+            <h3 style="font-family:var(--font-display);font-size:1.12rem;font-weight:700;">📜 Histórico de vales</h3>
+            <p style="font-size:0.78rem;color:var(--text-muted);">${list.length} resgatado${list.length === 1 ? '' : 's'}</p>
+          </div>
+          <button type="button" class="icon-btn" style="font-size:1.35rem;" onclick="CONQUISTAS.closeHistoryModal()">&times;</button>
+        </div>
+        ${list.length
+          ? `<div class="ca-hist-list">${list.map((v) => `
+              <div class="ca-hist-item">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                  <strong style="font-size:0.9rem;color:var(--text);">🎁 ${escapeHtml(v.reward)}</strong>
+                  <span class="tag" style="font-size:0.68rem;">${new Date(v.redeemedAt).toLocaleDateString('pt-BR')}</span>
+                </div>
+                <div style="font-size:0.76rem;color:var(--text-secondary);">Meta: ${escapeHtml(v.title)} · ${METRIC_LABELS[v.metric] || v.metric} (${v.target})</div>
+                <div class="btn-row" style="gap:6px;margin-top:2px;">
+                  <button type="button" class="btn btn-sm ca-btn-wa" onclick="CONQUISTAS.shareValeProof('${v.id}')">📲 Reenviar</button>
+                  <button type="button" class="btn btn-sm" onclick="CONQUISTAS.unredeemVale('${v.id}')">Restaurar</button>
+                </div>
+              </div>
+            `).join('')}</div>`
+          : `<p class="ca-set-desc" style="padding:18px 0;">Nenhum vale resgatado ainda. Quando você resgatar um prêmio, ele aparece aqui!</p>`
+        }
+        <button type="button" class="btn btn-sm" onclick="CONQUISTAS.closeHistoryModal()">Fechar</button>
+      </div>
+    `;
+  }
+
+  // ---------- FILTRO DA ABA EVOLUÇÃO ----------
+  function findProgressSelect() {
+    const panel = document.getElementById('panel-progress');
+    if (!panel) return null;
+    const selects = Array.from(panel.querySelectorAll('select'));
+    for (const s of selects) {
+      const opts = Array.from(s.options);
+      const matched = opts.filter((o) => EXERCISE_MAP.has(o.value)).length;
+      if (matched >= 3 || (matched > 0 && matched >= opts.length - 1)) return s;
+    }
+    return null;
+  }
+
+  function snapshotProgressOptions(sel) {
+    if (!sel || sel.dataset.caFiltered === '1') return;
+    progPlaceholder = null;
+    progAllOptions = [];
+    Array.from(sel.options).forEach((o) => {
+      if (!o.value) {
+        progPlaceholder = { value: '', text: o.textContent };
+      } else {
+        const ex = EXERCISE_MAP.get(o.value);
+        progAllOptions.push({
+          value: o.value,
+          text: o.textContent,
+          category: (ex && ex.category) ? ex.category : 'Outros',
+          hasHistory: Boolean(ex && getHistory(ex.id).length > 0)
+        });
+      }
+    });
+  }
+
+  function getFilteredProgressOptions() {
+    const q = normTxt(progFilter.query);
+    return progAllOptions.filter((o) => {
+      // Atualiza hasHistory em tempo real
+      const ex = EXERCISE_MAP.get(o.value);
+      const hasHist = Boolean(ex && getHistory(ex.id).length > 0);
+      o.hasHistory = hasHist;
+      if (progFilter.onlyWithHistory && !hasHist) return false;
+      if (progFilter.category && o.category !== progFilter.category) return false;
+      if (q && !normTxt(o.text).includes(q) && !normTxt(o.category).includes(q)) return false;
+      return true;
+    });
+  }
+
+  function applyProgressSelectFilter(sel, triggerChangeIfSwitched) {
+    if (!sel || !progAllOptions.length) return;
+    const prevVal = sel.value;
+    const matches = getFilteredProgressOptions();
+
+    sel.dataset.caFiltered = '1';
+    sel.innerHTML = '';
+
+    if (matches.length === 0) {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = 'Nenhum exercício encontrado';
+      sel.appendChild(opt);
+    } else {
+      if (progPlaceholder && !progFilter.query && !progFilter.category && !progFilter.onlyWithHistory) {
+        const ph = document.createElement('option');
+        ph.value = progPlaceholder.value;
+        ph.textContent = progPlaceholder.text;
+        sel.appendChild(ph);
+      }
+      matches.forEach((m) => {
+        const opt = document.createElement('option');
+        opt.value = m.value;
+        opt.textContent = m.text;
+        sel.appendChild(opt);
+      });
+      if (matches.some((m) => m.value === prevVal)) {
+        sel.value = prevVal;
+      } else {
+        sel.value = matches[0].value;
+        if (triggerChangeIfSwitched) {
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }
+    }
+
+    const cnt = document.getElementById('caProgCount');
+    if (cnt) {
+      cnt.textContent = `Exibindo ${matches.length} de ${progAllOptions.length} exercícios`;
+    }
+    const clr = document.getElementById('caProgClear');
+    if (clr) {
+      const hasAny = Boolean(progFilter.query || progFilter.category || progFilter.onlyWithHistory);
+      clr.style.display = hasAny ? 'inline' : 'none';
+    }
+  }
+
+  function updateProgressChipStates() {
+    const box = document.getElementById('caProgFilterBox');
+    if (!box) return;
+    const histBtn = box.querySelector('[data-prog-hist]');
+    if (histBtn) histBtn.classList.toggle('active', progFilter.onlyWithHistory);
+    box.querySelectorAll('[data-prog-cat]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.progCat === progFilter.category);
+    });
+  }
+
+  function enhanceProgressFilter() {
+    if (isEnhancingProgress) return;
+    const panel = document.getElementById('panel-progress');
+    if (!panel) return;
+    // Remove se sobrou algum bloco antigo de conquistas na aba Evolução
+    const leftover = document.getElementById('caAchievementsMount');
+    if (leftover) leftover.remove();
+
+    const sel = findProgressSelect();
+    if (!sel) return;
+
+    isEnhancingProgress = true;
+    try {
+      snapshotProgressOptions(sel);
+      if (!progAllOptions.length) return;
+
+      const cats = Array.from(new Set(progAllOptions.map((o) => o.category))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      let box = document.getElementById('caProgFilterBox');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'caProgFilterBox';
+        box.className = 'ca-prog-filter';
+        box.innerHTML = `
+          <div class="ca-prog-filter-top">
+            <input type="text" id="caProgSearch" class="input" value="${escapeHtml(progFilter.query)}" placeholder="🔎 Buscar exercício..." oninput="CONQUISTAS.setProgQuery(this.value)">
+          </div>
+          <div class="ca-chip-row-scroll" id="caProgChips"></div>
+          <div class="ca-prog-meta">
+            <span id="caProgCount"></span>
+            <button type="button" id="caProgClear" class="ca-prog-clear" style="display:none;" onclick="CONQUISTAS.clearProgFilter()">Limpar filtro</button>
+          </div>
+        `;
+        const anchor = (sel.parentElement && sel.parentElement !== panel && sel.parentElement.querySelectorAll('select').length === 1 && sel.parentElement.children.length <= 2)
+          ? sel.parentElement
+          : sel;
+        if (anchor.parentNode) anchor.parentNode.insertBefore(box, anchor);
+      }
+
+      const chipsEl = box.querySelector('#caProgChips');
+      if (chipsEl) {
+        const histCount = progAllOptions.filter((o) => {
+          const ex = EXERCISE_MAP.get(o.value);
+          return Boolean(ex && getHistory(ex.id).length > 0);
+        }).length;
+        chipsEl.innerHTML = `
+          <button type="button" class="chip ${progFilter.onlyWithHistory ? 'active' : ''}" data-prog-hist="1" onclick="CONQUISTAS.toggleProgOnlyHistory()">📈 Com carga (${histCount})</button>
+          <button type="button" class="chip ${!progFilter.category ? 'active' : ''}" data-prog-cat="" onclick="CONQUISTAS.setProgCat('')">Todos</button>
+          ${cats.map((c) => `<button type="button" class="chip ${progFilter.category === c ? 'active' : ''}" data-prog-cat="${escapeHtml(c)}" onclick="CONQUISTAS.setProgCat('${escapeHtml(c.replace(/'/g, "\\'"))}')">${escapeHtml(c)}</button>`).join('')}
+        `;
+      }
+
+      applyProgressSelectFilter(sel, false);
+    } finally {
+      isEnhancingProgress = false;
+    }
+  }
+
+  // ---------- OTIMIZAÇÃO DE MONTAR (#panel-builder) ----------
+  function findBuilderSelectedList(panel) {
+    if (cachedBuilderSelList && cachedBuilderSelList.isConnected && panel.contains(cachedBuilderSelList)) {
+      return cachedBuilderSelList;
+    }
+    // Procura cabeçalho com texto "Selecionados"
+    const labels = Array.from(panel.querySelectorAll('h2,h3,h4,strong,label,.label,span,div'))
+      .filter((el) => {
+        if (el.closest('#caBuilderBack') || el.closest('#caBuilderJump')) return false;
+        const t = (el.textContent || '').trim();
+        return t.length > 0 && t.length <= 42 && /selecionad/i.test(t) && el.children.length <= 2;
+      });
+
+    for (const lbl of labels) {
+      let node = lbl;
+      for (let depth = 0; depth < 3 && node && node !== panel; depth++) {
+        const next = node.nextElementSibling;
+        if (next && !next.matches('h1,h2,h3,h4,button,input,select')) {
+          if (/list|items|rows|sel|chosen|ex/i.test(`${next.id} ${next.className}`) || next.children.length > 0) {
+            cachedBuilderSelList = next;
+            return next;
+          }
+        }
+        node = node.parentElement;
+      }
+    }
+
+    const byAttr = panel.querySelector('[id*="selected" i]:not(button):not(input), [class*="selected-list" i], [class*="selected-ex" i]');
+    if (byAttr && !byAttr.matches('button,input,span,p')) {
+      cachedBuilderSelList = byAttr;
+      return byAttr;
+    }
+    return null;
+  }
+
+  function findBuilderCatalog(panel, selList) {
+    if (cachedBuilderCatalog && cachedBuilderCatalog.isConnected && panel.contains(cachedBuilderCatalog)) {
+      return cachedBuilderCatalog;
+    }
+    const exNamesNorm = EXERCISES.map((e) => normTxt(e.name)).filter((n) => n.length >= 4);
+
+    let bestEl = null;
+    let bestScore = Infinity;
+
+    Array.from(panel.querySelectorAll('div, ul, section')).forEach((el) => {
+      if (el.closest('#caBuilderBack') || el.closest('#caBuilderJump') || el.closest('#caBuilderFilterBar')) return;
+      if (selList && (el === selList || el.contains(selList) || selList.contains(el))) return;
+      const kids = Array.from(el.children);
+      if (kids.length < 8) return;
+      let exHits = 0;
+      for (const ch of kids) {
+        const txt = normTxt(ch.textContent || '');
+        if (!txt || txt.length > 180) continue;
+        if (exNamesNorm.some((nm) => txt.includes(nm))) exHits++;
+      }
+      if (exHits >= 8 && el.querySelectorAll('*').length < bestScore) {
+        bestScore = el.querySelectorAll('*').length;
+        bestEl = el;
+      }
+    });
+
+    cachedBuilderCatalog = bestEl;
+    return bestEl;
+  }
+
+  function isActualSelectedItem(el) {
+    if (!el || el.matches('h1,h2,h3,h4,h5,h6,p,em,hr,script,style,.cal-subhead,.section-head')) return false;
+    const t = (el.textContent || '').trim();
+    if (!t) return false;
+    if (/nenhum exerc[ií]cio|toque para adicionar|lista vazia|comece adicionando/i.test(t) && !el.querySelector('input,button,select')) {
+      return false;
+    }
+    return true;
+  }
+
+  function applyBuilderCatalogFilter(catEl) {
+    if (!catEl || !document.getElementById('caBuilderFilterBar')) return;
+    const q = normTxt(builderFilterQuery);
+    const cat = normTxt(builderFilterCat);
+    Array.from(catEl.children).forEach((ch) => {
+      if (ch.id === 'caBuilderFilterBar') return;
+      const txt = normTxt(ch.textContent || '');
+      const matchObj = EXERCISES.find((e) => txt.includes(normTxt(e.name)));
+      const okQ = !q || txt.includes(q);
+      const okC = !cat || (matchObj && normTxt(matchObj.category || '') === cat) || txt.includes(cat);
+      ch.style.display = okQ && okC ? '' : 'none';
+    });
+  }
+
+  function scheduleEnhanceBuilder() {
+    if (builderRaf) return;
+    builderRaf = requestAnimationFrame(() => {
+      builderRaf = null;
+      enhanceBuilder();
+    });
+  }
+
+  const builderObs = new MutationObserver(() => {
+    if (!isEnhancingBuilder) scheduleEnhanceBuilder();
+  });
+
+  function enhanceBuilder() {
+    const panel = document.getElementById('panel-builder');
+    if (!panel || isEnhancingBuilder) return;
+
+    isEnhancingBuilder = true;
+    builderObs.disconnect();
+
+    try {
+      const selList = findBuilderSelectedList(panel);
+      const catEl = findBuilderCatalog(panel, selList);
+
+      // 1) Destaca cada exercício dentro de "Selecionados"
+      let selCount = 0;
+      if (selList) {
+        selList.classList.add('ca-sel-list');
+        Array.from(selList.children).forEach((ch) => {
+          if (isActualSelectedItem(ch)) {
+            selCount++;
+            ch.classList.add('ca-sel-item');
+            ch.setAttribute('data-sel-idx', String(selCount));
+          } else {
+            ch.classList.remove('ca-sel-item');
+            ch.removeAttribute('data-sel-idx');
+          }
+        });
+      }
+
+      // 2) Torna o catálogo compacto com scroll interno (evita rolar a página inteira)
+      if (catEl) {
+        catEl.classList.add('ca-cat-scroll');
+        catEl.classList.toggle('expanded', builderCatalogExpanded);
+
+        // Se já existe barra de chips acima do catálogo, transforma em linha horizontal rolável no celular
+        const parentCard = catEl.parentElement;
+        if (parentCard) {
+          Array.from(parentCard.children).forEach((sib) => {
+            if (sib === catEl || sib.id === 'caBuilderFilterBar') return;
+            const chipsInside = sib.querySelectorAll('.chip, button');
+            if (chipsInside.length >= 4 && !sib.querySelector('input, select')) {
+              sib.classList.add('ca-chip-row-scroll');
+            }
+          });
+
+          // Só injeta filtro próprio caso o card não tenha campo de busca nativo
+          const hasNativeSearch = Boolean(
+            Array.from(parentCard.querySelectorAll('input[type="text"], input[type="search"], input:not([type])'))
+              .find((inp) => !catEl.contains(inp) && !inp.closest('#caBuilderFilterBar'))
+          );
+          if (!hasNativeSearch && !document.getElementById('caBuilderFilterBar')) {
+            const cats = Array.from(new Set(EXERCISES.map((e) => e.category || 'Outros'))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+            const fBar = document.createElement('div');
+            fBar.id = 'caBuilderFilterBar';
+            fBar.className = 'ca-builder-filter-bar';
+            fBar.innerHTML = `
+              <input type="text" class="input" id="caBuilderSearchInp" value="${escapeHtml(builderFilterQuery)}" placeholder="🔎 Filtrar exercícios..." oninput="CONQUISTAS.setBuilderFilterQuery(this.value)">
+              <div class="ca-chip-row-scroll">
+                <button type="button" class="chip ${!builderFilterCat ? 'active' : ''}" data-bcat="" onclick="CONQUISTAS.setBuilderFilterCat('')">Todos</button>
+                ${cats.map((c) => `<button type="button" class="chip ${builderFilterCat === c ? 'active' : ''}" data-bcat="${escapeHtml(c)}" onclick="CONQUISTAS.setBuilderFilterCat('${escapeHtml(c.replace(/'/g, "\\'"))}')">${escapeHtml(c)}</button>`).join('')}
+              </div>
+            `;
+            parentCard.insertBefore(fBar, catEl);
+          }
+          if (document.getElementById('caBuilderFilterBar')) {
+            applyBuilderCatalogFilter(catEl);
+          }
+        }
+      }
+
+      // 3) Barra sticky de salto rápido dentro do Montar > Editar/Criar
+      let jump = document.getElementById('caBuilderJump');
+      if (!jump) {
+        jump = document.createElement('div');
+        jump.id = 'caBuilderJump';
+        jump.className = 'ca-builder-jump';
+        const backBar = document.getElementById('caBuilderBack');
+        if (backBar && backBar.nextSibling) panel.insertBefore(jump, backBar.nextSibling);
+        else panel.insertBefore(jump, panel.firstChild);
+      }
+      jump.innerHTML = `
+        <button type="button" class="ca-jump-pill" onclick="CONQUISTAS.builderJumpTo('catalog')">➕ Exercícios</button>
+        <button type="button" class="ca-jump-pill" onclick="CONQUISTAS.builderJumpTo('selected')">✓ Selecionados (${selCount})</button>
+        <button type="button" class="ca-jump-pill ${builderCatalogExpanded ? 'active' : ''}" onclick="CONQUISTAS.toggleBuilderCatalogExpand()">${builderCatalogExpanded ? '↕ Compactar' : '↕ Ver tudo'}</button>
+      `;
+    } finally {
+      isEnhancingBuilder = false;
+      builderObs.observe(panel, { childList: true, subtree: true });
+    }
   }
 
   // ---------- BACKUP & WHATSAPP ----------
@@ -957,10 +1715,10 @@
             <button type="button" class="btn btn-sm btn-primary" onclick="CONQUISTAS.openTour(0)">Rever tour</button>
           </div>
           <div class="ca-guide-grid">
-            <div class="ca-guide-step"><strong>1. Treinos</strong><span>Em <em>Montar → Treinos</em>, crie ou edite suas fichas.</span></div>
-            <div class="ca-guide-step"><strong>2. Semana</strong><span>Em <em>Montar → Semana</em>, escolha qual treino vai em cada dia.</span></div>
-            <div class="ca-guide-step"><strong>3. Treinar</strong><span>Na academia, toque em <em>Começar treino</em> pra fazer 1 por vez.</span></div>
-            <div class="ca-guide-step"><strong>4. Evolução</strong><span>Confira gráficos, recordes e vales (com foto!).</span></div>
+            <div class="ca-guide-step"><strong>1. Montar</strong><span>Crie treinos em <em>Treinos</em> e monte os dias em <em>Semana</em>.</span></div>
+            <div class="ca-guide-step"><strong>2. Treinar</strong><span>Toque em <em>Começar treino</em> pra fazer 1 exercício por vez.</span></div>
+            <div class="ca-guide-step"><strong>3. Evolução</strong><span>Filtre e veja os gráficos e recordes de cada exercício.</span></div>
+            <div class="ca-guide-step"><strong>4. Conquistas</strong><span>Acompanhe medalhas, vales (com foto!) e histórico.</span></div>
           </div>
         </div>
 
@@ -976,7 +1734,7 @@
 
         <div class="card ca-set-card">
           <h3>🎵 Atalho da playlist</h3>
-          <p class="ca-set-desc">Cole o link do Spotify ou YouTube Music para abrir direto do treino.</p>
+          <p class="ca-set-desc">Cole o link do Spotify ou YouTube Music. Vai aparecer um botão direto dentro da aba <strong>Treinar</strong> para abrir sua música com 1 toque enquanto descansa.</p>
           <div class="ca-form-grid">
             <input type="text" id="caPlLabel" class="input" value="${escapeHtml(cfg.playlistLabel || '')}" placeholder="Nome (ex.: Treino)" maxlength="32">
             <input type="url" id="caPlUrl" class="input" value="${escapeHtml(cfg.playlistUrl || '')}" placeholder="https://open.spotify.com/...">
@@ -1019,15 +1777,21 @@
             <span>📸</span><span>${PHOTO_RULE}</span>
           </div>
           <div class="ca-item-list">
-            ${state.rewards.vales.map((v) => `
-              <div class="ca-item-row">
-                <div style="flex:1;min-width:150px;">
-                  <strong>${escapeHtml(v.title)}</strong> — ${escapeHtml(v.reward)}
-                  <div style="font-size:0.73rem;color:var(--text-muted);">${METRIC_LABELS[v.metric] || v.metric}: meta ${v.target}${v.redeemedAt ? ' · Resgatado' : ''}</div>
+            ${state.rewards.vales.length
+              ? state.rewards.vales.map((v) => `
+                <div class="ca-item-row">
+                  <div style="flex:1;min-width:150px;">
+                    <strong>${escapeHtml(v.title)}</strong> — ${escapeHtml(v.reward)}
+                    <div style="font-size:0.73rem;color:var(--text-muted);">${METRIC_LABELS[v.metric] || v.metric}: meta ${v.target}${v.redeemedAt ? ' · Resgatado (no histórico)' : ''}</div>
+                  </div>
+                  <div class="btn-row" style="gap:5px;">
+                    <button type="button" class="btn btn-sm ca-btn-wa" onclick="CONQUISTAS.shareValeCreated('${v.id}')">📲 WhatsApp</button>
+                    <button type="button" class="btn btn-sm btn-ghost" style="color:var(--danger);" onclick="CONQUISTAS.deleteVale('${v.id}')">Excluir</button>
+                  </div>
                 </div>
-                <button type="button" class="btn btn-sm btn-ghost" style="color:var(--danger);" onclick="CONQUISTAS.deleteVale('${v.id}')">Excluir</button>
-              </div>
-            `).join('')}
+              `).join('')
+              : `<p class="ca-set-desc">Nenhum vale criado ainda.</p>`
+            }
           </div>
           <div class="ca-form-grid">
             <input type="text" id="caValeTitle" class="input" placeholder="Título (ex.: 10 treinos)" maxlength="38">
@@ -1037,9 +1801,9 @@
             </select>
             <input type="number" id="caValeTarget" class="input" min="1" max="365" value="10" placeholder="Meta">
           </div>
-          <div class="btn-row">
+          <div class="btn-row" style="flex-wrap:wrap;">
             <button type="button" class="btn btn-sm btn-primary" onclick="CONQUISTAS.addVale()">+ Criar vale</button>
-            <button type="button" class="btn btn-sm" onclick="switchTab('progress')">Ver conquistas</button>
+            <button type="button" class="btn btn-sm" onclick="switchTab('rewards')">Ver Conquistas & Vales</button>
           </div>
         </div>
 
@@ -1082,22 +1846,22 @@
     {
       icon: '🗂️',
       title: '1. Monte sua rotina',
-      text: 'Na aba Montar, crie ou edite seus treinos em Treinos e depois coloque cada treino no seu dia em Semana.'
+      text: 'Na aba Montar, crie ou edite seus treinos (com catálogo compacto e selecionados numerados) e organize os dias em Semana.'
     },
     {
       icon: '🏋️',
       title: '2. Na academia, use Treinar',
-      text: 'Use a faixa de dias no topo, toque em Começar treino (1 exercício em tela cheia), ajuste a carga nos botões − / + e troque se o aparelho estiver ocupado.'
+      text: 'Use a faixa de dias no topo, toque em Começar treino (1 exercício por vez), ajuste a carga nos botões − / + e troque se o aparelho estiver ocupado.'
     },
     {
-      icon: '🌿',
-      title: '3. Check-in sem culpa',
-      text: 'Marque Fui ou Mais leve (em dias tranquilos, sem perder a sequência) e registre seu humor com 1 emoji.'
+      icon: '📈',
+      title: '3. Evolução com filtro',
+      text: 'Na aba Evolução, busque ou filtre por grupo muscular / exercícios com carga para ver o gráfico certo rapidinho.'
     },
     {
-      icon: '🎁',
-      title: '4. Evolução & Vales',
-      text: `Acompanhe gráficos, recordes e vales em Evolução (regra oficial: ${PHOTO_RULE}). Em Ajustes ficam temas, playlist e backup.`
+      icon: '🏆',
+      title: '4. Conquistas & Vales',
+      text: `Acompanhe o progresso das medalhas e resgate vales na aba Conquistas (regra oficial: ${PHOTO_RULE}). Resgatados vão direto para o Histórico!`
     }
   ];
 
@@ -1125,29 +1889,31 @@
   // ---------- WRAPPERS ----------
   const prevSwitchTab = window.switchTab;
   window.switchTab = function (tab) {
-    if (tab === 'settings') {
+    if (tab === 'settings' || tab === 'rewards') {
       document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
       document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
-      const p = document.getElementById('panel-settings');
+      const p = document.getElementById(tab === 'settings' ? 'panel-settings' : 'panel-rewards');
       if (p) p.classList.add('active');
       const tb = document.getElementById('temaNavBtn');
       if (tb) tb.classList.remove('active');
-      try { activeTab = 'settings'; } catch { /* ignore */ }
-      updateNavUI('settings');
-      renderSettingsPanel();
+      try { activeTab = tab; } catch { /* ignore */ }
+      updateNavUI(tab);
+      if (tab === 'settings') renderSettingsPanel();
+      else renderRewardsPanel();
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
     if (tab === 'workouts' || tab === 'calendar') lastBuildSubTab = tab;
     prevSwitchTab(tab);
     updateNavUI(tab);
-    if (tab === 'progress') setTimeout(renderAchievementsSection, 0);
+    if (tab === 'progress') setTimeout(enhanceProgressFilter, 0);
+    if (tab === 'builder') setTimeout(enhanceBuilder, 0);
   };
 
   const prevRenderProgress = window.renderProgress;
   window.renderProgress = function () {
     prevRenderProgress();
-    setTimeout(renderAchievementsSection, 0);
+    setTimeout(enhanceProgressFilter, 0);
   };
 
   const prevBuildExport = window.buildExportText;
@@ -1209,7 +1975,7 @@
         if (Number.isFinite(ts) && ts > 0) state.rewards.lastBackupAt = ts;
       } else if (/^VALE\s*\|/i.test(line)) {
         const p = line.split('|').map((s) => s.trim());
-        if (p.length >= 6) {
+        if (p.length >= 6 && p[1] !== 'v_minion' && p[4] !== 'minion') {
           importedVales.push({
             id: p[1], title: p[2], reward: p[3],
             metric: METRIC_LABELS[p[4]] ? p[4] : 'month_workouts',
@@ -1235,14 +2001,16 @@
         fb.style.display = 'block';
       }
     }
-    if (activeTab === 'progress') renderAchievementsSection();
+    updateRewardsNavBadge();
+    if (activeTab === 'rewards') renderRewardsPanel();
     if (activeTab === 'settings') renderSettingsPanel();
   };
 
   // ---------- API PÚBLICA ----------
   window.CONQUISTAS = {
     checkNewUnlocks,
-    renderAchievementsSection,
+    renderRewardsPanel,
+    renderAchievementsSection: renderRewardsPanel,
     renderBackupBanner,
     downloadBackup,
     copyBackup,
@@ -1265,7 +2033,7 @@
       persist();
       renderSettingsPanel();
       if (window.TREINO_EXTRAS) window.TREINO_EXTRAS.decorateTodayExtras();
-      showToast('Playlist salva!');
+      showToast('Playlist salva! Botão adicionado na aba Treinar.');
     },
     clearPlaylist() {
       state.extrasConfig.playlistUrl = '';
@@ -1295,21 +2063,37 @@
       renderSettingsPanel();
       if (window.TREINO_EXTRAS) window.TREINO_EXTRAS.decorateTodayExtras();
     },
+
+    // Vales & WhatsApp
     addVale() {
       const title = document.getElementById('caValeTitle')?.value.trim();
       const reward = document.getElementById('caValeReward')?.value.trim();
       const metric = document.getElementById('caValeMetric')?.value || 'month_workouts';
-      const target = metric === 'minion' ? 1 : Math.max(1, parseInt(document.getElementById('caValeTarget')?.value, 10) || 1);
+      const target = Math.max(1, parseInt(document.getElementById('caValeTarget')?.value, 10) || 1);
       if (!title || !reward) { showToast('Preencha o título e o prêmio.'); return; }
-      state.rewards.vales.push({ id: `v_${Date.now()}`, title, reward, metric, target, redeemedAt: null });
+      const newVale = { id: `v_${Date.now()}`, title, reward, metric, target, redeemedAt: null };
+      state.rewards.vales.push(newVale);
       persist();
+      updateRewardsNavBadge();
       renderSettingsPanel();
-      showToast('Vale criado! Só vale se mandar foto pra comprovar 📸');
+      createdValeModalId = newVale.id;
+      renderCreatedValeModal();
+    },
+    closeCreatedValeModal() {
+      createdValeModalId = null;
+      createdValeBackdrop.classList.remove('open');
+    },
+    shareValeCreated(id) {
+      const v = state.rewards.vales.find((x) => x.id === id);
+      if (!v) return;
+      openWhatsAppText(buildValeCreatedMsg(v));
     },
     deleteVale(id) {
       state.rewards.vales = state.rewards.vales.filter((v) => v.id !== id);
       persist();
+      updateRewardsNavBadge();
       renderSettingsPanel();
+      if (activeTab === 'rewards') renderRewardsPanel();
       showToast('Vale excluído.');
     },
     openRedeemModal(id) { valeModalId = id; renderValeModal(); },
@@ -1321,22 +2105,106 @@
       persist();
       valeModalId = null;
       valeBackdrop.classList.remove('open');
-      renderAchievementsSection();
-      showToast(`Resgatado! ${PHOTO_RULE}`);
+      renderRewardsPanel();
+      showToast('Resgatado! Movido para o Histórico de vales.');
     },
+    redeemAndShare(id) {
+      const v = state.rewards.vales.find((x) => x.id === id);
+      if (!v) return;
+      openWhatsAppText(buildValeRedeemMsg(v));
+      v.redeemedAt = Date.now();
+      persist();
+      valeModalId = null;
+      valeBackdrop.classList.remove('open');
+      renderRewardsPanel();
+      showToast('Abrindo WhatsApp! Vale movido para o Histórico.');
+    },
+    shareValeProof(id) {
+      const v = state.rewards.vales.find((x) => x.id === id);
+      if (!v) return;
+      openWhatsAppText(buildValeRedeemMsg(v));
+    },
+    openHistoryModal() { historyModalOpen = true; renderHistoryModal(); },
+    closeHistoryModal() { historyModalOpen = false; historyBackdrop.classList.remove('open'); },
     unredeemVale(id) {
       const v = state.rewards.vales.find((x) => x.id === id);
       if (!v) return;
       v.redeemedAt = null;
       persist();
-      renderAchievementsSection();
+      renderRewardsPanel();
+      if (historyModalOpen) renderHistoryModal();
+      showToast('Vale restaurado para a lista disponível.');
     },
-    shareValeProof(id) {
-      const v = state.rewards.vales.find((x) => x.id === id);
-      if (!v) return;
-      const msg = `Resgatei meu vale no app: "${v.reward}" (${v.title})! 📸 ${PHOTO_RULE}`;
-      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+    setBadgeFilter(f) {
+      badgeFilter = f;
+      renderRewardsPanel();
     },
+
+    // Filtro da aba Evolução
+    setProgQuery(val) {
+      progFilter.query = val;
+      const sel = findProgressSelect();
+      if (sel) applyProgressSelectFilter(sel, true);
+    },
+    setProgCat(cat) {
+      progFilter.category = progFilter.category === cat ? '' : cat;
+      updateProgressChipStates();
+      const sel = findProgressSelect();
+      if (sel) applyProgressSelectFilter(sel, true);
+    },
+    toggleProgOnlyHistory() {
+      progFilter.onlyWithHistory = !progFilter.onlyWithHistory;
+      updateProgressChipStates();
+      const sel = findProgressSelect();
+      if (sel) applyProgressSelectFilter(sel, true);
+    },
+    clearProgFilter() {
+      progFilter.query = '';
+      progFilter.category = '';
+      progFilter.onlyWithHistory = false;
+      const inp = document.getElementById('caProgSearch');
+      if (inp) inp.value = '';
+      updateProgressChipStates();
+      const sel = findProgressSelect();
+      if (sel) applyProgressSelectFilter(sel, true);
+    },
+
+    // Otimização de Montar (#panel-builder)
+    builderJumpTo(target) {
+      const panel = document.getElementById('panel-builder');
+      if (!panel) return;
+      const selList = findBuilderSelectedList(panel);
+      const catEl = findBuilderCatalog(panel, selList);
+      const el = target === 'selected' ? selList : (document.getElementById('caBuilderFilterBar') || catEl);
+      if (el) {
+        const y = el.getBoundingClientRect().top + window.scrollY - 76;
+        window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+      }
+    },
+    toggleBuilderCatalogExpand() {
+      builderCatalogExpanded = !builderCatalogExpanded;
+      enhanceBuilder();
+    },
+    setBuilderFilterQuery(val) {
+      builderFilterQuery = val;
+      const panel = document.getElementById('panel-builder');
+      if (panel) {
+        const catEl = findBuilderCatalog(panel, findBuilderSelectedList(panel));
+        if (catEl) applyBuilderCatalogFilter(catEl);
+      }
+    },
+    setBuilderFilterCat(cat) {
+      builderFilterCat = builderFilterCat === cat ? '' : cat;
+      document.querySelectorAll('#caBuilderFilterBar [data-bcat]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.bcat === builderFilterCat);
+      });
+      const panel = document.getElementById('panel-builder');
+      if (panel) {
+        const catEl = findBuilderCatalog(panel, findBuilderSelectedList(panel));
+        if (catEl) applyBuilderCatalogFilter(catEl);
+      }
+    },
+
     async installApp() {
       if (!deferredInstall) return;
       deferredInstall.prompt();
@@ -1356,12 +2224,26 @@
   };
 
   valeBackdrop.addEventListener('click', (e) => { if (e.target === valeBackdrop) window.CONQUISTAS.closeRedeemModal(); });
+  createdValeBackdrop.addEventListener('click', (e) => { if (e.target === createdValeBackdrop) window.CONQUISTAS.closeCreatedValeModal(); });
+  historyBackdrop.addEventListener('click', (e) => { if (e.target === historyBackdrop) window.CONQUISTAS.closeHistoryModal(); });
   tourBackdrop.addEventListener('click', (e) => { if (e.target === tourBackdrop) window.CONQUISTAS.closeTour(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (historyBackdrop.classList.contains('open')) window.CONQUISTAS.closeHistoryModal();
+    else if (createdValeBackdrop.classList.contains('open')) window.CONQUISTAS.closeCreatedValeModal();
+    else if (valeBackdrop.classList.contains('open')) window.CONQUISTAS.closeRedeemModal();
+    else if (tourBackdrop.classList.contains('open')) window.CONQUISTAS.closeTour();
+  });
 
   // ---------- INICIALIZAÇÃO ----------
   ensureRewardsState();
   updateNavUI(typeof activeTab !== 'undefined' ? activeTab : 'today');
-  if (typeof activeTab !== 'undefined' && activeTab === 'progress') renderAchievementsSection();
+  if (typeof activeTab !== 'undefined' && activeTab === 'rewards') renderRewardsPanel();
+  if (typeof activeTab !== 'undefined' && activeTab === 'progress') setTimeout(enhanceProgressFilter, 0);
+  if (builderPanel) {
+    builderObs.observe(builderPanel, { childList: true, subtree: true });
+    if (typeof activeTab !== 'undefined' && activeTab === 'builder') setTimeout(enhanceBuilder, 0);
+  }
   try {
     if (!localStorage.getItem(TOUR_KEY)) {
       setTimeout(() => window.CONQUISTAS.openTour(0), 500);
