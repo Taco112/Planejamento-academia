@@ -1,9 +1,10 @@
-/* Planejamento de Academia — Foco Limpo (só Dica/Trocar + Fix z-index Dica) + Pop-up Finalizar (Confirmar -> Carinhas/Texto) + Calendário de Emojis + 64 Conquistas/Vales + WhatsApp */
+/* Mari Maromba Academy — Foco Limpo + Pop-up Finalizar + Descanso Flutuante Removido + Ajuste Automático Fora do Dia + Calendário de Emojis + 64 Conquistas/Vales + WhatsApp */
 (function () {
   'use strict';
 
   if (typeof state === 'undefined' || typeof EXERCISE_MAP === 'undefined') return;
 
+  const APP_NAME = 'Mari Maromba Academy';
   const TOUR_KEY = 'planejamento_academia_tour_v1_seen';
   const PHOTO_RULE = 'Só vale se mandar foto pra comprovar!';
 
@@ -40,6 +41,14 @@
     return dt.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
   }
 
+  function formatShortDateBR(dateStr) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+    if (!m) return String(dateStr || '');
+    const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const wd = dt.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
+    return `${wd}, ${m[3]}/${m[2]}`;
+  }
+
   function ensureRewardsState() {
     let changed = false;
     if (!state.rewards || typeof state.rewards !== 'object') {
@@ -49,7 +58,9 @@
         lastBackupAt: null,
         backupSnoozeUntil: null,
         unlockedIds: [],
-        dayLogs: {}
+        dayLogs: {},
+        autoAdjustOffDay: true,
+        offDayAdjustments: {}
       };
       changed = true;
     }
@@ -71,6 +82,14 @@
       state.rewards.dayLogs = {};
       changed = true;
     }
+    if (typeof state.rewards.autoAdjustOffDay !== 'boolean') {
+      state.rewards.autoAdjustOffDay = true;
+      changed = true;
+    }
+    if (!state.rewards.offDayAdjustments || typeof state.rewards.offDayAdjustments !== 'object') {
+      state.rewards.offDayAdjustments = {};
+      changed = true;
+    }
     if (changed) persist();
   }
 
@@ -85,8 +104,32 @@
     return String(str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
   }
 
+  // ---------- NOME DO APLICATIVO ----------
+  function applyBranding() {
+    try { document.title = APP_NAME; } catch { /* ignore */ }
+    const appleMeta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (appleMeta) appleMeta.setAttribute('content', APP_NAME);
+
+    const header = document.querySelector('.header');
+    if (header) {
+      const walker = document.createTreeWalker(header, NodeFilter.SHOW_TEXT, null);
+      let node;
+      while ((node = walker.nextNode())) {
+        if (/planejamento\s+(de\s+)?academia/i.test(node.nodeValue || '')) {
+          node.nodeValue = node.nodeValue.replace(/planejamento\s+(de\s+)?academia/gi, APP_NAME);
+        }
+      }
+      header.querySelectorAll('h1, .brand-title, .brand-name, .app-title').forEach((el) => {
+        if (el.closest('#appNavBar') || el.closest('.header-right')) return;
+        const t = normTxt(el.textContent || '');
+        if (el.children.length === 0 && t.includes('planejamento') && t.includes('academia')) {
+          el.textContent = APP_NAME;
+        }
+      });
+    }
+  }
+
   // ---------- REGISTRO DE EMOÇÕES & NOTAS DO DIA ----------
-  // Retorna true SOMENTE quando o usuário salvou explicitamente (evita sumir ao tocar numa carinha)
   function hasSavedDayLog(dateStr) {
     ensureRewardsState();
     const entry = state.rewards.dayLogs[dateStr];
@@ -137,9 +180,25 @@
     persist();
   }
 
-  // ---------- REAJUSTE AUTOMÁTICO POR AUSÊNCIA DE CHECK-IN ----------
+  // ---------- REAJUSTE AUTOMÁTICO (AUSÊNCIA + TREINO FORA DO DIA) ----------
   let lastAutoCheckDate = '';
   let manualBypassDate = '';
+
+  function isRealWorkout(val) {
+    if (!val) return false;
+    if (typeof val === 'string') {
+      const n = normTxt(val);
+      return Boolean(n && n !== 'rest' && n !== 'folga' && n !== 'descanso' && n !== 'off' && n !== 'none');
+    }
+    if (typeof val === 'object') {
+      if (val.isRest || val.rest || val.status === 'rest' || val.type === 'rest') return false;
+      if ('workoutId' in val) return Boolean(val.workoutId);
+      if ('workout' in val) return isRealWorkout(val.workout);
+      if ('id' in val) return Boolean(val.id);
+      return Object.keys(val).length > 0;
+    }
+    return Boolean(val);
+  }
 
   function getScheduledWorkoutForDate(dateStr) {
     try {
@@ -147,13 +206,111 @@
       if (typeof getWorkoutForDate === 'function') return getWorkoutForDate(dateStr);
     } catch { /* fallback abaixo */ }
 
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
     if (!m) return null;
     const dow = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getDay();
+    const dayNames = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'];
     if (Array.isArray(state.schedule)) return state.schedule[dow] || null;
-    if (state.schedule && typeof state.schedule === 'object') return state.schedule[dow] || null;
-    if (state.calendar && typeof state.calendar === 'object') return state.calendar[dow] || null;
+    if (state.schedule && typeof state.schedule === 'object') {
+      return state.schedule[dow] ?? state.schedule[String(dow)] ?? state.schedule[dayNames[dow]] ?? null;
+    }
+    if (state.calendar && typeof state.calendar === 'object') {
+      return state.calendar[dateStr] ?? state.calendar[dow] ?? state.calendar[String(dow)] ?? state.calendar[dayNames[dow]] ?? null;
+    }
     return null;
+  }
+
+  function hasAnyScheduledWorkout() {
+    const now = new Date();
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+      const dk = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (isRealWorkout(getScheduledWorkoutForDate(dk))) return true;
+    }
+    return false;
+  }
+
+  function isOffDay(dk) {
+    if (!hasAnyScheduledWorkout()) return false;
+    return !isRealWorkout(getScheduledWorkoutForDate(dk));
+  }
+
+  function isAutoAdjustOffDay() {
+    ensureRewardsState();
+    return Boolean(state.rewards.autoAdjustOffDay);
+  }
+
+  function findNextScheduledDay(fromDate) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(fromDate || ''));
+    if (!m) return null;
+    const base = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    for (let i = 1; i <= 6; i++) {
+      const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+      const dk = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const ci = state.checkins && state.checkins[dk];
+      if (ci && (ci.status === 'done' || ci.status === 'light' || ci.status === 'rest')) continue;
+      if (isRealWorkout(getScheduledWorkoutForDate(dk))) return dk;
+    }
+    return null;
+  }
+
+  function applyOffDayAdjustment(fromDate) {
+    ensureRewardsState();
+    if (!isOffDay(fromDate)) return null;
+    const existingAdj = state.rewards.offDayAdjustments[fromDate];
+    if (existingAdj && existingAdj.restDate) {
+      const existingCi = state.checkins && state.checkins[existingAdj.restDate];
+      if (existingCi && existingCi.status === 'rest' && existingCi.auto && existingCi.from === fromDate) {
+        return existingAdj.restDate;
+      }
+    }
+    const nextDate = findNextScheduledDay(fromDate);
+    if (!nextDate) return null;
+    if (!state.checkins) state.checkins = {};
+    state.checkins[nextDate] = {
+      status: 'rest',
+      auto: true,
+      reason: 'offday',
+      from: fromDate
+    };
+    state.rewards.offDayAdjustments[fromDate] = {
+      restDate: nextDate,
+      createdAt: Date.now()
+    };
+    persist();
+    return nextDate;
+  }
+
+  function revertOffDayAdjustment(fromDate) {
+    ensureRewardsState();
+    const adj = state.rewards.offDayAdjustments[fromDate];
+    if (!adj) return false;
+    const restDate = adj.restDate;
+    const ci = state.checkins && state.checkins[restDate];
+    if (ci && ci.status === 'rest' && ci.auto && ci.reason === 'offday' && ci.from === fromDate) {
+      delete state.checkins[restDate];
+    }
+    delete state.rewards.offDayAdjustments[fromDate];
+    persist();
+    return true;
+  }
+
+  function clearAutoRestTargeting(targetDate) {
+    ensureRewardsState();
+    let changed = false;
+    const ci = state.checkins && state.checkins[targetDate];
+    if (ci && ci.status === 'rest' && ci.auto && ci.reason === 'offday') {
+      delete state.checkins[targetDate];
+      changed = true;
+    }
+    Object.entries(state.rewards.offDayAdjustments).forEach(([fromDate, adj]) => {
+      if (adj && adj.restDate === targetDate) {
+        delete state.rewards.offDayAdjustments[fromDate];
+        changed = true;
+      }
+    });
+    if (changed) persist();
+    return changed;
   }
 
   function autoAdjustMissedDays(force) {
@@ -180,8 +337,7 @@
         continue;
       }
 
-      const planned = getScheduledWorkoutForDate(dk);
-      if (planned) {
+      if (isRealWorkout(getScheduledWorkoutForDate(dk))) {
         state.checkins[dk] = { status: 'missed', auto: true };
         changed = true;
       }
@@ -278,7 +434,7 @@
   function buildValeCreatedMsg(v) {
     const metaTxt = `${METRIC_LABELS[v.metric] || v.metric}: meta ${v.target}`;
     return (
-      `🎁 Novo vale criado no app de treinos!\n\n` +
+      `🎁 Novo vale criado no ${APP_NAME}!\n\n` +
       `✨ Meta: *${v.title}*\n` +
       `🎉 Prêmio: *${v.reward}*\n` +
       `🎯 Como ganhar: ${metaTxt}\n\n` +
@@ -287,7 +443,7 @@
   }
   function buildValeRedeemMsg(v) {
     return (
-      `🎉 Resgatei um vale no app de treinos!\n\n` +
+      `🎉 Resgatei um vale no ${APP_NAME}!\n\n` +
       `✨ Meta batida: *${v.title}*\n` +
       `🎁 Prêmio: *${v.reward}*\n\n` +
       `📸 ${PHOTO_RULE}`
@@ -542,7 +698,7 @@
 
   // Pop-up de finalização em 2 passos (confirm -> mood)
   let finishModalOpen = false;
-  let finishModalStep = 'confirm'; // 'confirm' | 'mood'
+  let finishModalStep = 'confirm';
   let finishMoodEmoji = '😄';
   let finishMoodLabel = 'Ótimo';
   let lastFinishTriggerAt = 0;
@@ -553,7 +709,7 @@
   let progPlaceholder = null;
   let isEnhancingProgress = false;
 
-  // Gavetas (Accordion) e Selecionados em Montar
+  // Gavetas (Accordion) e Selecionados em Treinos
   const builderOpenGroups = new Set();
   let builderForceAllOpen = false;
   let builderRaf = null;
@@ -588,6 +744,9 @@
     .header .tabs { display: none !important; }
     .header-right > button:not(#caTourBtn),
     #temaNavBtn { display: none !important; }
+
+    /* Remove o botão flutuante "Descanso" da tela (o descanso continua dentro de Começar treino) */
+    #tpTimerWrap { display: none !important; }
 
     .ca-nav {
       display: inline-flex;
@@ -655,6 +814,40 @@
       align-items: center !important;
     }
 
+    /* Banner de descanso automático (treino feito fora do dia programado) */
+    .ca-autorest-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      margin: 8px 0 6px;
+      border-radius: 13px;
+      background: var(--accent-soft);
+      border: 1.5px solid var(--accent-border, var(--accent));
+      color: var(--accent);
+      font-size: 0.8rem;
+      line-height: 1.35;
+    }
+    .ca-autoadj-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      text-align: left;
+      padding: 9px 11px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    .ca-autoadj-row input {
+      margin-top: 2px;
+      flex-shrink: 0;
+    }
+
     /* Área limpa de "Mais leve" acima do Começar treino */
     .ca-light-box {
       display: flex;
@@ -683,7 +876,7 @@
       flex-direction: column;
       gap: 8px;
     }
-    .ca-light-drawer label {
+    .ca-light-drawer label.ca-light-lbl {
       font-size: 0.8rem;
       font-weight: 700;
       color: var(--text);
@@ -697,7 +890,7 @@
       padding: 7px 10px;
     }
 
-    /* Sub-barra em Montar */
+    /* Sub-barra em Treinos */
     .ca-subnav {
       display: none;
       align-items: center;
@@ -743,7 +936,7 @@
     }
     .ca-back-hint { font-size: 0.78rem; color: var(--text-muted); }
 
-    /* Barra sticky dentro de Montar > Editar/Criar */
+    /* Barra sticky dentro de Treinos > Editar/Criar */
     .ca-builder-jump {
       position: sticky;
       top: 0;
@@ -801,7 +994,7 @@
     .ca-chip-row-scroll::-webkit-scrollbar { display: none; }
     .ca-chip-row-scroll > * { flex-shrink: 0 !important; }
 
-    /* Gavetas (Accordion) de grupos musculares em Montar */
+    /* Gavetas (Accordion) de grupos musculares em Treinos */
     .ca-acc-head {
       display: flex !important;
       align-items: center !important;
@@ -1334,13 +1527,6 @@
         font-size: 0.6rem;
       }
 
-      #tpTimerWrap {
-        bottom: calc(14px + env(safe-area-inset-bottom)) !important;
-        left: 10px !important;
-        right: auto !important;
-        max-width: calc(100vw - 20px) !important;
-        z-index: 56 !important;
-      }
       .ee-wrap {
         bottom: calc(12px + env(safe-area-inset-bottom)) !important;
         right: 6px !important;
@@ -1380,7 +1566,7 @@
   navBar.setAttribute('aria-label', 'Navegação principal');
   navBar.innerHTML = `
     <button type="button" class="ca-nav-btn" data-group="today" onclick="switchTab('today')"><span class="ic">🏋️</span><span>Treinar</span></button>
-    <button type="button" class="ca-nav-btn" data-group="build" onclick="CONQUISTAS.openBuild()"><span class="ic">🗂️</span><span>Montar</span></button>
+    <button type="button" class="ca-nav-btn" data-group="build" onclick="CONQUISTAS.openBuild()"><span class="ic">🗂️</span><span>Treinos</span></button>
     <button type="button" class="ca-nav-btn" data-group="progress" onclick="switchTab('progress')"><span class="ic">📈</span><span>Evolução</span></button>
     <button type="button" class="ca-nav-btn" data-group="rewards" onclick="switchTab('rewards')"><span class="ic">🏆</span><span class="lbl-desk">Conquistas/Vales</span><span class="lbl-mob">Conquistas</span><span class="ca-nav-dot" id="caRewardsDot" style="display:none;">0</span></button>
     <button type="button" class="ca-nav-btn" data-group="settings" onclick="switchTab('settings')"><span class="ic">⚙️</span><span>Ajustes</span></button>
@@ -1407,7 +1593,7 @@
   subNav.id = 'buildSubNav';
   subNav.className = 'ca-subnav';
   subNav.innerHTML = `
-    <button type="button" class="ca-sub-btn" data-sub="workouts" onclick="switchTab('workouts')">📋 Treinos</button>
+    <button type="button" class="ca-sub-btn" data-sub="workouts" onclick="switchTab('workouts')">📋 Meus treinos</button>
     <button type="button" class="ca-sub-btn" data-sub="calendar" onclick="switchTab('calendar')">📅 Semana</button>
   `;
   if (mainRoot) mainRoot.insertBefore(subNav, mainRoot.firstChild);
@@ -1526,10 +1712,8 @@
       const rect = el.getBoundingClientRect();
       if (rect.height < window.innerHeight * 0.65 || rect.width < window.innerWidth * 0.75) return false;
       const txt = el.textContent || '';
-      const isFocus = (/dica/i.test(txt) && /trocar/i.test(txt)) || (/anterior/i.test(txt) && /finalizar|pr[oó]ximo/i.test(txt));
-      return isFocus;
+      return (/dica/i.test(txt) && /trocar/i.test(txt)) || (/anterior/i.test(txt) && /finalizar|pr[oó]ximo/i.test(txt));
     });
-    // Retorna o overlay mais específico (menor área/mais interno caso haja wrapper)
     if (!fixedCandidates.length) return null;
     return fixedCandidates.sort((a, b) => a.querySelectorAll('*').length - b.querySelectorAll('*').length)[0];
   }
@@ -1544,20 +1728,15 @@
       const btns = Array.from(fo.querySelectorAll('button'));
       btns.forEach((btn) => {
         const txt = (btn.textContent || '').trim();
-        if (/dica|trocar|salvar|iniciar|anterior|pr[oó]ximo|finalizar|concluir/i.test(txt)) {
-          return;
-        }
+        if (/dica|trocar|salvar|iniciar|anterior|pr[oó]ximo|finalizar|concluir/i.test(txt)) return;
         const hideAnilhas = /anilhas/i.test(txt);
         const hideGrafico = /gr[aá]fico/i.test(txt);
         const hideTela = /tela\s*(normal|ativa|ligada|acesa|apagada|sempre)|^[^\w\s]*\s*tela\b/i.test(txt);
         if (hideAnilhas || hideGrafico || hideTela) {
-          if (!btn.classList.contains('ca-hidden-by-clean')) {
-            btn.classList.add('ca-hidden-by-clean');
-          }
+          btn.classList.add('ca-hidden-by-clean');
         }
       });
 
-      // Ajusta a fileira de "? Dica" e "⇄ Trocar" para ficar limpa sem rolagem lateral
       const dicaBtn = btns.find((b) => /\bdica\b/i.test(b.textContent || ''));
       const trocarBtn = btns.find((b) => /\btrocar\b/i.test(b.textContent || ''));
       if (dicaBtn && trocarBtn && dicaBtn.parentElement === trocarBtn.parentElement) {
@@ -1597,24 +1776,13 @@
         if (el.classList.contains('ca-backdrop')) return;
         if (el.id === 'mainRoot' || el.id === 'tpTimerWrap' || el.classList.contains('ee-wrap') || el.classList.contains('toast')) return;
         if (/^(SCRIPT|STYLE|LINK|META|HEADER|MAIN|NAV|SECTION)$/i.test(el.tagName) && !el.classList.contains('open') && el.getAttribute('role') !== 'dialog') return;
-        if (fo.contains(el)) {
-          // Modal aberto dentro do próprio overlay de foco
-          const csIn = getComputedStyle(el);
-          if (csIn.display === 'none' || csIn.visibility === 'hidden') return;
-          if (csIn.position !== 'fixed' && csIn.position !== 'absolute') return;
-          if (el.style.zIndex !== targetZ) el.style.zIndex = targetZ;
-          return;
-        }
         const cs = getComputedStyle(el);
         if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return;
         if (cs.position !== 'fixed' && cs.position !== 'absolute') return;
         const rect = el.getBoundingClientRect();
         if (rect.height < 40 || rect.width < 120) return;
 
-        // Eleva modal de dica / ajuda acima da tela cheia de foco
-        if (el.style.zIndex !== targetZ) {
-          el.style.zIndex = targetZ;
-        }
+        if (el.style.zIndex !== targetZ) el.style.zIndex = targetZ;
       });
     } finally {
       isElevatingModal = false;
@@ -1630,7 +1798,6 @@
     });
   }
 
-  // Observa aberturas do modo foco e de modais de dica (baixo impacto no desempenho)
   const bodyChildrenObs = new MutationObserver(() => {
     scheduleFocusSweep();
   });
@@ -1650,7 +1817,6 @@
   }
   observePotentialModals();
 
-  // Captura cliques em "? Dica" (sobe z-index na hora) e em "Finalizar ✓" (abre pop-up Confirmar -> Carinhas/Texto)
   document.addEventListener('click', (ev) => {
     const btn = ev.target && ev.target.closest ? ev.target.closest('button, a') : null;
     if (!btn || btn.closest('.ca-backdrop')) return;
@@ -1685,7 +1851,7 @@
     }
   }, true);
 
-  // ---------- POP-UP AO FINALIZAR TREINO (PASSO 1: CONFIRMAR -> PASSO 2: CARINHAS + TEXTO) ----------
+  // ---------- POP-UP AO FINALIZAR TREINO (CONFIRMAR -> CARINHAS + TEXTO) ----------
   function renderFinishModal() {
     if (!finishModalOpen) {
       finishBackdrop.classList.remove('open');
@@ -1694,6 +1860,8 @@
     const tk = todayDateKey();
     const ci = (state.checkins && state.checkins[tk]) || null;
     const alreadyDone = Boolean(ci && ci.status === 'done');
+    const offDayNow = isOffDay(tk);
+    const nextSched = offDayNow ? findNextScheduledDay(tk) : null;
 
     finishBackdrop.classList.add('open');
 
@@ -1708,6 +1876,13 @@
               : 'Confirmar o check-in do treino de hoje?'
             }
           </p>
+          ${offDayNow && nextSched
+            ? `<label class="ca-autoadj-row">
+                <input type="checkbox" id="caFinishAutoAdjust" ${isAutoAdjustOffDay() ? 'checked' : ''}>
+                <span><strong>Ajustar treino automaticamente</strong><br>Hoje não estava programado. Transformar <strong>${escapeHtml(formatShortDateBR(nextSched))}</strong> em descanso automático.</span>
+              </label>`
+            : ''
+          }
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
             <button type="button" class="btn btn-primary" onclick="CONQUISTAS.confirmFinishCheckin()">
               ${alreadyDone ? 'Continuar para como foi hoje →' : '✓ Confirmar check-in'}
@@ -1719,7 +1894,6 @@
       return;
     }
 
-    // Passo 2: Carinhas + campo de texto (só salva e fecha ao clicar em "Salvar registro")
     const existingLog = getDayLog(tk);
     const prefillNote = existingLog && existingLog.note ? existingLog.note : '';
     finishBackdrop.innerHTML = `
@@ -1795,14 +1969,18 @@
       const tk = todayDateKey();
       const ci = (state.checkins && state.checkins[tk]) || null;
       const isLight = Boolean(ci && ci.status === 'light');
+      const isAutoRestToday = Boolean(ci && ci.status === 'rest' && ci.auto && ci.reason === 'offday');
       const lightNote = ci && (ci.lightNote || ci.note) ? String(ci.lightNote || ci.note) : '';
       const startBtn = findStartWorkoutBtn(panel);
+      const offDayNow = isOffDay(tk);
+      const nextSched = offDayNow ? findNextScheduledDay(tk) : null;
 
-      // 1) Remove botão "Anilhas", move "Tela normal" para Ajustes e oculta aviso inline "Confirmar check-in"
+      // 1) Remove botão "Anilhas", "Tela normal", botão flutuante "Descanso" e aviso inline "Confirmar check-in"
       Array.from(panel.querySelectorAll('button')).forEach((btn) => {
-        if (btn.closest('#caLightBox')) return;
+        if (btn.closest('#caLightBox') || btn.closest('.hoje-cal-grid') || btn.closest('.tp-month-card')) return;
         const txt = (btn.textContent || '').trim();
-        if (/anilhas/i.test(txt) || /tela\s*(normal|ativa|ligada|acesa)/i.test(txt)) {
+        const isStandaloneRest = /^[^\w\s]*\s*descanso$/i.test(txt) && !/extras do dia/i.test(btn.parentElement?.textContent || '');
+        if (/anilhas/i.test(txt) || /tela\s*(normal|ativa|ligada|acesa)/i.test(txt) || isStandaloneRest) {
           btn.classList.add('ca-hidden-by-clean');
           const row = btn.parentElement;
           if (row && row !== panel) {
@@ -1844,7 +2022,7 @@
         }
       });
 
-      // 4) Remove "Treino feito" e "Não fui" e coloca APENAS "Mais leve" acima de "Começar treino"
+      // 4) Remove "Treino feito" e "Não fui" e coloca APENAS "Mais leve" (+ aviso de descanso automático) acima de "Começar treino"
       if (startBtn && startBtn.parentNode) {
         const heroCard = startBtn.closest('.card') || startBtn.parentElement;
         if (heroCard) {
@@ -1871,6 +2049,13 @@
           }
 
           lightBox.innerHTML = `
+            ${isAutoRestToday
+              ? `<div class="ca-autorest-banner">
+                  <span>🔄 <strong>Descanso automático</strong> — ajustado porque você treinou fora do dia (${escapeHtml(formatShortDateBR(ci.from))}).</span>
+                  <button type="button" class="btn btn-sm" onclick="CONQUISTAS.clearTodayAutoRest()">Treinar hoje mesmo</button>
+                </div>`
+              : ''
+            }
             <button type="button" class="btn ca-light-trigger ${isLight ? 'is-light' : ''}" onclick="CONQUISTAS.toggleLightDrawer()">
               ${isLight ? '🌿 Dia mais leve salvo (editar)' : '🌿 Mais leve'}
             </button>
@@ -1880,8 +2065,15 @@
             }
             ${lightBoxOpen
               ? `<div class="ca-light-drawer">
-                  <label for="caLightNoteInput">O que você fez hoje no dia mais leve?</label>
+                  <label class="ca-light-lbl" for="caLightNoteInput">O que você fez hoje no dia mais leve?</label>
                   <input type="text" id="caLightNoteInput" class="input" value="${escapeHtml(lightNote)}" placeholder="Ex.: Caminhada na esteira, alongamento, carga leve..." maxlength="140" onkeydown="if(event.key==='Enter') CONQUISTAS.saveLightWorkout()">
+                  ${offDayNow && nextSched
+                    ? `<label class="ca-autoadj-row">
+                        <input type="checkbox" id="caLightAutoAdjust" ${isAutoAdjustOffDay() ? 'checked' : ''}>
+                        <span>Ajustar próximo treino automaticamente (descanso em <strong>${escapeHtml(formatShortDateBR(nextSched))}</strong>)</span>
+                      </label>`
+                    : ''
+                  }
                   <div class="btn-row" style="gap:6px;flex-wrap:wrap;">
                     <button type="button" class="btn btn-sm btn-primary" onclick="CONQUISTAS.saveLightWorkout()">Salvar dia leve</button>
                     ${isLight ? `<button type="button" class="btn btn-sm btn-ghost" style="color:var(--danger);" onclick="CONQUISTAS.clearLightWorkout()">Desmarcar</button>` : ''}
@@ -1912,7 +2104,7 @@
         }
       }
 
-      // 6) "Como foi hoje?": SÓ desaparece depois de salvo explicitamente (não some ao tocar na carinha!)
+      // 6) "Como foi hoje?": SÓ desaparece depois de salvo explicitamente
       const moodBox = findMoodSection(panel);
       if (moodBox) {
         if (hasSavedDayLog(tk)) {
@@ -2181,9 +2373,11 @@
           ? '<span class="tag" style="background:var(--success-soft);color:var(--success);">✓ Treino feito</span>'
           : ci.status === 'light'
             ? '<span class="tag" style="background:var(--success-soft);color:var(--success);">🌿 Dia mais leve</span>'
-            : ci.status === 'missed'
-              ? '<span class="tag">Ausência / Reajustado</span>'
-              : '')
+            : ci.status === 'rest'
+              ? '<span class="tag" style="background:var(--accent-soft);color:var(--accent);">🔄 Descanso automático</span>'
+              : ci.status === 'missed'
+                ? '<span class="tag">Ausência / Reajustado</span>'
+                : '')
       : '';
 
     const curEmoji = log ? log.emoji : '😄';
@@ -2496,7 +2690,7 @@
     }
   }
 
-  // ---------- MONTAR (#panel-builder): GAVETAS POR GRUPO + SELECIONADOS DISTINTOS ----------
+  // ---------- TREINOS (#panel-builder): GAVETAS POR GRUPO + SELECIONADOS DISTINTOS ----------
   function findBuilderSelectedList(panel) {
     const labels = Array.from(panel.querySelectorAll('h2,h3,h4,strong,label,.label,span,div'))
       .filter((el) => {
@@ -2748,7 +2942,7 @@
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     const d = new Date();
-    a.download = `backup-treinos-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.txt`;
+    a.download = `backup-mari-maromba-academy-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.txt`;
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 200);
@@ -2766,13 +2960,13 @@
     const text = buildExportText(true);
     if (navigator.share) {
       try {
-        const file = new File([text], 'backup-treinos.txt', { type: 'text/plain' });
+        const file = new File([text], 'backup-mari-maromba-academy.txt', { type: 'text/plain' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ title: 'Backup - Planejamento de Academia', text: 'Meu backup de treinos', files: [file] });
+          await navigator.share({ title: `Backup - ${APP_NAME}`, text: 'Meu backup de treinos', files: [file] });
           markBackupDone();
           return;
         }
-        await navigator.share({ title: 'Backup - Planejamento de Academia', text });
+        await navigator.share({ title: `Backup - ${APP_NAME}`, text });
         markBackupDone();
         return;
       } catch (e) {
@@ -2805,11 +2999,16 @@
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
 
+    const tk = todayDateKey();
+    const activeAdjustments = Object.entries(state.rewards.offDayAdjustments || {})
+      .filter(([, adj]) => adj && adj.restDate && adj.restDate >= tk)
+      .sort((a, b) => a[1].restDate.localeCompare(b[1].restDate));
+
     settingsPanel.innerHTML = `
       <div class="section-head">
         <div>
           <h2>Ajustes & Guia</h2>
-          <p>Temas, tela acesa, playlist, extras diários, vales e backup.</p>
+          <p>${APP_NAME} — temas, ajustes automáticos, playlist, extras e backup.</p>
         </div>
       </div>
 
@@ -2820,7 +3019,7 @@
             <button type="button" class="btn btn-sm btn-primary" onclick="CONQUISTAS.openTour(0)">Rever tour</button>
           </div>
           <div class="ca-guide-grid">
-            <div class="ca-guide-step"><strong>1. Montar</strong><span>Abra os grupos musculares em <em>Treinos</em> e monte a <em>Semana</em>.</span></div>
+            <div class="ca-guide-step"><strong>1. Treinos</strong><span>Abra os grupos musculares em <em>Meus treinos</em> e organize a <em>Semana</em>.</span></div>
             <div class="ca-guide-step"><strong>2. Treinar</strong><span>Toque em <em>Começar treino</em> pra fazer 1 exercício por vez.</span></div>
             <div class="ca-guide-step"><strong>3. Evolução</strong><span>Veja gráficos de carga e clique nos emojis do calendário mensal.</span></div>
             <div class="ca-guide-step"><strong>4. Conquistas</strong><span>Acompanhe medalhas, vales (com foto!) e histórico.</span></div>
@@ -2835,6 +3034,30 @@
             </div>
             <button type="button" class="btn btn-primary" onclick="switchTab('theme')">Abrir temas</button>
           </div>
+        </div>
+
+        <div class="card ca-set-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div>
+              <h3>🔄 Ajuste automático fora do dia</h3>
+              <p class="ca-set-desc">Se você treinar em um dia não programado, transforma o próximo dia agendado em descanso automático (sem alterar sua semana fixa).</p>
+            </div>
+            <label style="display:inline-flex;align-items:center;gap:7px;font-size:0.84rem;font-weight:700;cursor:pointer;">
+              <input type="checkbox" ${isAutoAdjustOffDay() ? 'checked' : ''} onchange="CONQUISTAS.toggleAutoAdjustOffDay(this.checked)">
+              <span>${isAutoAdjustOffDay() ? 'Ligado' : 'Desligado'}</span>
+            </label>
+          </div>
+          ${activeAdjustments.length
+            ? `<div class="ca-item-list">
+                ${activeAdjustments.map(([fromDate, adj]) => `
+                  <div class="ca-item-row">
+                    <span>Descanso em <strong>${escapeHtml(formatShortDateBR(adj.restDate))}</strong> (treino em ${escapeHtml(formatShortDateBR(fromDate))})</span>
+                    <button type="button" class="btn btn-sm btn-ghost" style="color:var(--danger);" onclick="CONQUISTAS.undoOffDayAdjustment('${fromDate}')">Desfazer</button>
+                  </div>
+                `).join('')}
+              </div>`
+            : ''
+          }
         </div>
 
         <div class="card ca-set-card">
@@ -2964,7 +3187,7 @@
     {
       icon: '🗂️',
       title: '1. Monte sua rotina',
-      text: 'Na aba Montar, toque nos grupos musculares (Peito, Costas, Pernas...) para abrir e escolher exercícios, e organize os dias em Semana.'
+      text: 'Na aba Treinos, toque nos grupos musculares (Peito, Costas, Pernas...) para abrir e escolher exercícios, e organize os dias em Semana.'
     },
     {
       icon: '🏋️',
@@ -3025,6 +3248,7 @@
     if (tab === 'today') autoAdjustMissedDays(false);
     prevSwitchTab(tab);
     updateNavUI(tab);
+    applyBranding();
     if (tab === 'today') setTimeout(decorateTodayClean, 0);
     if (tab === 'progress') setTimeout(enhanceProgressFilter, 0);
     if (tab === 'builder') {
@@ -3055,7 +3279,8 @@
     let text = prevBuildExport(includeHistory).trim();
     const lines = [
       `minionFound: ${state.rewards.minionFound ? '1' : '0'}`,
-      `lastBackupAt: ${state.rewards.lastBackupAt || ''}`
+      `lastBackupAt: ${state.rewards.lastBackupAt || ''}`,
+      `autoAdjustOffDay: ${state.rewards.autoAdjustOffDay ? '1' : '0'}`
     ];
     state.rewards.vales.forEach((v) => {
       lines.push(`VALE | ${cleanPipe(v.id)} | ${cleanPipe(v.title)} | ${cleanPipe(v.reward)} | ${cleanPipe(v.metric)} | ${v.target} | ${v.redeemedAt || ''}`);
@@ -3063,6 +3288,10 @@
     Object.entries(state.rewards.dayLogs || {}).forEach(([dk, lg]) => {
       if (!lg) return;
       lines.push(`DAYLOG | ${cleanPipe(dk)} | ${cleanPipe(lg.emoji)} | ${cleanPipe(lg.label)} | ${cleanPipe(lg.note)}`);
+    });
+    Object.entries(state.rewards.offDayAdjustments || {}).forEach(([fromDate, adj]) => {
+      if (!adj || !adj.restDate) return;
+      lines.push(`OFFREST | ${cleanPipe(fromDate)} | ${cleanPipe(adj.restDate)} | ${adj.createdAt || ''}`);
     });
     text += `\n\n[VALES]\n${lines.join('\n')}\n`;
     return text;
@@ -3110,6 +3339,8 @@
       } else if (/^lastBackupAt:/i.test(line)) {
         const ts = Number(line.split(':')[1].trim());
         if (Number.isFinite(ts) && ts > 0) state.rewards.lastBackupAt = ts;
+      } else if (/^autoAdjustOffDay:/i.test(line)) {
+        state.rewards.autoAdjustOffDay = line.split(':')[1].trim() === '1';
       } else if (/^VALE\s*\|/i.test(line)) {
         const p = line.split('|').map((s) => s.trim());
         if (p.length >= 6 && p[1] !== 'v_minion' && p[4] !== 'minion') {
@@ -3128,6 +3359,14 @@
             label: p[3] || 'Registro',
             note: p[4] || '',
             savedAt: Date.now()
+          };
+        }
+      } else if (/^OFFREST\s*\|/i.test(line)) {
+        const p = line.split('|').map((s) => s.trim());
+        if (p.length >= 3 && /^\d{4}-\d{2}-\d{2}$/.test(p[1]) && /^\d{4}-\d{2}-\d{2}$/.test(p[2])) {
+          state.rewards.offDayAdjustments[p[1]] = {
+            restDate: p[2],
+            createdAt: p[3] ? Number(p[3]) || Date.now() : Date.now()
           };
         }
       }
@@ -3176,7 +3415,12 @@
     },
     confirmFinishCheckin() {
       const tk = todayDateKey();
+      const autoAdjustChk = document.getElementById('caFinishAutoAdjust');
+      const shouldAdjust = autoAdjustChk ? autoAdjustChk.checked : (isOffDay(tk) && isAutoAdjustOffDay());
+
       manualBypassDate = tk;
+      clearAutoRestTargeting(tk);
+
       const existingCi = (state.checkins && state.checkins[tk]) || {};
       if (typeof setCheckin === 'function') {
         setCheckin(tk, 'done');
@@ -3189,17 +3433,27 @@
       if (existingCi.lightNote && !state.checkins[tk].lightNote) {
         state.checkins[tk].lightNote = existingCi.lightNote;
       }
+
+      let shiftedTo = null;
+      if (shouldAdjust) {
+        shiftedTo = applyOffDayAdjustment(tk);
+      }
+
       persist();
       if (typeof renderToday === 'function') renderToday();
       else decorateTodayClean();
       checkNewUnlocks();
+
+      if (shiftedTo) {
+        showToast(`Ajustado! Descanso movido para ${formatShortDateBR(shiftedTo)} 🔄`);
+      }
+
       finishModalStep = 'mood';
       renderFinishModal();
     },
     pickFinishMood(emoji, label) {
       finishMoodEmoji = emoji;
       finishMoodLabel = label;
-      // Atualiza só o destaque visual sem apagar o texto que ela estiver digitando
       const grid = document.getElementById('caFinishMoodGrid');
       if (grid) {
         grid.querySelectorAll('button').forEach((b) => {
@@ -3222,6 +3476,31 @@
       renderFinishModal();
     },
 
+    // Ajuste automático fora do dia
+    toggleAutoAdjustOffDay(val) {
+      ensureRewardsState();
+      state.rewards.autoAdjustOffDay = Boolean(val);
+      persist();
+      renderSettingsPanel();
+      decorateTodayClean();
+      showToast(val ? 'Ajuste automático fora do dia ativado!' : 'Ajuste automático fora do dia desligado.');
+    },
+    undoOffDayAdjustment(fromDate) {
+      if (revertOffDayAdjustment(fromDate)) {
+        renderSettingsPanel();
+        if (typeof renderToday === 'function') renderToday();
+        else decorateTodayClean();
+        showToast('Ajuste desfeito.');
+      }
+    },
+    clearTodayAutoRest() {
+      const tk = todayDateKey();
+      clearAutoRestTargeting(tk);
+      if (typeof renderToday === 'function') renderToday();
+      else decorateTodayClean();
+      showToast('Descanso automático removido. Bom treino! 💪');
+    },
+
     // Dia mais leve na tela Treinar
     toggleLightDrawer() {
       lightBoxOpen = !lightBoxOpen;
@@ -3236,7 +3515,12 @@
       const tk = todayDateKey();
       const inp = document.getElementById('caLightNoteInput');
       const note = inp ? inp.value.trim() : '';
+      const autoAdjustChk = document.getElementById('caLightAutoAdjust');
+      const shouldAdjust = autoAdjustChk ? autoAdjustChk.checked : (isOffDay(tk) && isAutoAdjustOffDay());
+
       manualBypassDate = tk;
+      clearAutoRestTargeting(tk);
+
       if (typeof setCheckin === 'function') {
         setCheckin(tk, 'light');
       } else {
@@ -3247,16 +3531,23 @@
       state.checkins[tk].status = 'light';
       state.checkins[tk].lightNote = note;
       state.checkins[tk].note = note;
+
+      let shiftedTo = null;
+      if (shouldAdjust) {
+        shiftedTo = applyOffDayAdjustment(tk);
+      }
+
       persist();
       lightBoxOpen = false;
       if (typeof renderToday === 'function') renderToday();
       else decorateTodayClean();
       checkNewUnlocks();
-      showToast('Dia mais leve registrado! 🌿');
+      showToast(shiftedTo ? `Dia leve salvo! Descanso em ${formatShortDateBR(shiftedTo)} 🔄` : 'Dia mais leve registrado! 🌿');
     },
     clearLightWorkout() {
       const tk = todayDateKey();
       manualBypassDate = tk;
+      revertOffDayAdjustment(tk);
       if (state.checkins && state.checkins[tk]) delete state.checkins[tk];
       persist();
       lightBoxOpen = false;
@@ -3421,7 +3712,7 @@
       const msg = mode === 'created' ? buildValeCreatedMsg(v) : buildValeRedeemMsg(v);
       if (navigator.share) {
         try {
-          await navigator.share({ title: 'Vale - Planejamento de Academia', text: msg });
+          await navigator.share({ title: `Vale - ${APP_NAME}`, text: msg });
           if (mode === 'redeem' && !v.redeemedAt) window.CONQUISTAS.confirmRedeem(id);
           return;
         } catch (e) {
@@ -3502,7 +3793,7 @@
       if (sel) applyProgressSelectFilter(sel, true);
     },
 
-    // Montar (#panel-builder): saltos & gavetas
+    // Treinos (#panel-builder): saltos & gavetas
     builderJumpTo(target) {
       const panel = document.getElementById('panel-builder');
       if (!panel) return;
@@ -3542,7 +3833,6 @@
   createdValeBackdrop.addEventListener('click', (e) => { if (e.target === createdValeBackdrop) window.CONQUISTAS.closeCreatedValeModal(); });
   historyBackdrop.addEventListener('click', (e) => { if (e.target === historyBackdrop) window.CONQUISTAS.closeHistoryModal(); });
   dayDetailBackdrop.addEventListener('click', (e) => { if (e.target === dayDetailBackdrop) window.CONQUISTAS.closeDayDetail(); });
-  // No passo das carinhas/texto, clicar fora NÃO fecha para não perder o que estiver escrito
   finishBackdrop.addEventListener('click', (e) => {
     if (e.target === finishBackdrop && finishModalStep === 'confirm') {
       window.CONQUISTAS.closeFinishPopup();
@@ -3561,6 +3851,7 @@
 
   // ---------- INICIALIZAÇÃO ----------
   ensureRewardsState();
+  applyBranding();
   if (autoAdjustMissedDays(true) && typeof renderToday === 'function') {
     renderToday();
   }
