@@ -1,4 +1,4 @@
-/* Planejamento de Academia — Mobile-First, Aba Conquistas/Vales (com Histórico & WhatsApp), Filtro em Evolução, Montar otimizado, Ajustes & Tour */
+/* Planejamento de Academia — Bottom Nav Fixo, Evolução 100% Largura, Montar em Gavetas (Accordion), Conquistas/Vales + Histórico & WhatsApp */
 (function () {
   'use strict';
 
@@ -36,7 +36,6 @@
       state.rewards.vales = DEFAULT_VALES.map((v) => ({ ...v }));
       changed = true;
     } else {
-      // Remove definitivamente o vale "Achou o Minion" da lista de vales
       const filtered = state.rewards.vales.filter((v) => v && v.id !== 'v_minion' && v.metric !== 'minion');
       if (filtered.length !== state.rewards.vales.length) {
         state.rewards.vales = filtered;
@@ -61,7 +60,7 @@
     return String(str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
   }
 
-  // ---------- MENSAGENS WHATSAPP (SEM NÚMERO FIXO) ----------
+  // ---------- WHATSAPP (SEM NÚMERO FIXO) ----------
   function openWhatsAppText(msg) {
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   }
@@ -191,7 +190,7 @@
   let valeModalId = null;
   let createdValeModalId = null;
   let historyModalOpen = false;
-  let badgeFilter = 'all'; // all | progress | unlocked
+  let badgeFilter = 'all';
   let tourStep = 0;
 
   // Filtro da aba Evolução
@@ -200,12 +199,9 @@
   let progPlaceholder = null;
   let isEnhancingProgress = false;
 
-  // Otimização da aba Montar (#panel-builder)
-  let builderCatalogExpanded = false;
-  let builderFilterQuery = '';
-  let builderFilterCat = '';
-  let cachedBuilderCatalog = null;
-  let cachedBuilderSelList = null;
+  // Gavetas (Accordion) e Selecionados em Montar (#panel-builder)
+  const builderOpenGroups = new Set();
+  let builderForceAllOpen = false;
   let builderRaf = null;
   let isEnhancingBuilder = false;
 
@@ -277,7 +273,6 @@
       line-height: 1;
     }
 
-    /* Botão verde WhatsApp */
     .ca-btn-wa {
       background: #16a34a !important;
       border-color: #16a34a !important;
@@ -286,7 +281,7 @@
     }
     .ca-btn-wa:hover { background: #15803d !important; border-color: #15803d !important; }
 
-    /* Sub-barra limpa em Montar */
+    /* Sub-barra em Montar */
     .ca-subnav {
       display: none;
       align-items: center;
@@ -332,7 +327,7 @@
     }
     .ca-back-hint { font-size: 0.78rem; color: var(--text-muted); }
 
-    /* Barra de atalhos rápidos dentro de Montar > Editar/Criar */
+    /* Barra sticky dentro de Montar > Editar/Criar */
     .ca-builder-jump {
       position: sticky;
       top: 0;
@@ -377,38 +372,73 @@
       color: var(--accent);
     }
 
-    /* Catálogo compacto com scroll interno (evita rolar a página inteira) */
-    .ca-cat-scroll {
-      max-height: 44dvh !important;
-      overflow-y: auto !important;
-      overscroll-behavior: contain;
-      -webkit-overflow-scrolling: touch;
-      border: 1px solid var(--border) !important;
-      border-radius: 14px !important;
-      padding: 8px !important;
-      background: var(--bg) !important;
-    }
-    .ca-cat-scroll.expanded {
-      max-height: none !important;
-      overflow-y: visible !important;
-    }
-    .ca-builder-filter-bar {
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-      margin-bottom: 8px;
-    }
     .ca-chip-row-scroll {
       display: flex !important;
       flex-wrap: nowrap !important;
       overflow-x: auto !important;
       gap: 6px !important;
-      padding-bottom: 2px !important;
+      padding-bottom: 3px !important;
       scrollbar-width: none !important;
       -webkit-overflow-scrolling: touch;
+      width: 100%;
     }
     .ca-chip-row-scroll::-webkit-scrollbar { display: none; }
     .ca-chip-row-scroll > * { flex-shrink: 0 !important; }
+
+    /* Gavetas (Accordion) de grupos musculares em Montar */
+    .ca-acc-head {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 8px !important;
+      min-height: 44px !important;
+      padding: 10px 12px !important;
+      margin-top: 7px !important;
+      border-radius: 12px !important;
+      border: 1px solid var(--border) !important;
+      background: var(--bg) !important;
+      cursor: pointer !important;
+      user-select: none !important;
+      transition: all 0.14s !important;
+    }
+    .ca-acc-head:first-child { margin-top: 0 !important; }
+    .ca-acc-head.open {
+      background: var(--accent-soft) !important;
+      border-color: var(--accent-border, var(--accent)) !important;
+      border-bottom-left-radius: 6px !important;
+      border-bottom-right-radius: 6px !important;
+    }
+    .ca-acc-head.has-sel:not(.open) {
+      border-color: var(--accent-border, var(--accent)) !important;
+    }
+    .ca-acc-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+    .ca-acc-sel-pill {
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: var(--on-accent, #fff);
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    .ca-acc-arrow {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--accent);
+      width: 22px;
+      text-align: center;
+    }
+    .ca-cat-checked {
+      background: var(--accent-soft) !important;
+      border-radius: 10px !important;
+    }
 
     /* Itens da lista "Selecionados" bem destacados entre si */
     .ca-sel-list {
@@ -420,20 +450,20 @@
     .ca-sel-item {
       position: relative !important;
       margin: 0 !important;
-      padding: 16px 12px 12px !important;
+      padding: 17px 12px 12px !important;
       border-radius: 14px !important;
       border: 1.5px solid var(--border-strong) !important;
-      border-left: 4px solid var(--accent) !important;
+      border-left: 5px solid var(--accent) !important;
       background: var(--surface) !important;
       box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06) !important;
       overflow: visible !important;
     }
     .ca-sel-item:nth-child(even) {
       background: var(--bg) !important;
-      border-left-color: var(--accent-hover, var(--accent)) !important;
+      border-left-color: var(--text-secondary) !important;
     }
     .ca-sel-item[data-sel-idx]::before {
-      content: "Exercício " attr(data-sel-idx);
+      content: attr(data-sel-idx) "º EXERCÍCIO";
       position: absolute;
       top: -10px;
       left: 12px;
@@ -442,7 +472,6 @@
       font-size: 0.65rem;
       font-weight: 800;
       letter-spacing: 0.04em;
-      text-transform: uppercase;
       padding: 2px 9px;
       border-radius: 999px;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
@@ -454,32 +483,63 @@
       background: var(--text-secondary);
     }
 
-    /* Filtro da aba Evolução */
+    /* Aba Evolução: empilhamento 100% largura sem espremer */
+    .ca-prog-stack {
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: stretch !important;
+      gap: 12px !important;
+      width: 100% !important;
+    }
+    .ca-prog-stack > * {
+      width: 100% !important;
+      max-width: 100% !important;
+      min-width: 0 !important;
+      flex: none !important;
+    }
+    .ca-prog-sel-wrap {
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: stretch !important;
+      gap: 6px !important;
+      width: 100% !important;
+    }
+    .ca-prog-sel-wrap select {
+      width: 100% !important;
+      max-width: 100% !important;
+      min-height: 44px !important;
+    }
     .ca-prog-filter {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      margin-bottom: 10px;
-      padding: 11px 12px;
+      gap: 9px;
+      width: 100%;
+      padding: 12px;
       border-radius: 14px;
       background: var(--bg);
       border: 1px solid var(--border);
     }
-    .ca-prog-filter-top {
-      display: flex;
-      gap: 7px;
-      align-items: center;
+    .ca-prog-filter .input {
+      width: 100% !important;
+      min-width: 0 !important;
     }
-    .ca-prog-filter-top .input {
-      flex: 1;
-      min-width: 0;
+    .ca-prog-quick {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding-top: 2px;
+    }
+    .ca-prog-quick-lbl {
+      font-size: 0.71rem;
+      font-weight: 700;
+      color: var(--text-muted);
     }
     .ca-prog-meta {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      font-size: 0.74rem;
+      font-size: 0.75rem;
       color: var(--text-muted);
     }
     .ca-prog-clear {
@@ -487,7 +547,7 @@
       background: transparent;
       color: var(--accent);
       font-family: inherit;
-      font-size: 0.75rem;
+      font-size: 0.76rem;
       font-weight: 700;
       cursor: pointer;
       padding: 0;
@@ -731,7 +791,7 @@
       input, select, textarea, .input, .select { font-size: 16px !important; }
       .btn { min-height: 40px; }
 
-      .main { padding: 12px 12px calc(114px + env(safe-area-inset-bottom)) !important; }
+      .main { padding: 12px 12px calc(118px + env(safe-area-inset-bottom)) !important; }
       .card { padding: 14px !important; border-radius: 16px !important; }
       .section-head {
         flex-direction: column !important;
@@ -823,13 +883,15 @@
       .ca-badges-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
       .ca-form-grid { grid-template-columns: 1fr !important; }
 
-      /* Bottom Navigation Bar com 5 abas bem ajustadas */
+      /* Bottom Navigation Bar fixo no rodapé do viewport */
       .ca-nav {
-        position: fixed;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        z-index: 50;
+        position: fixed !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        top: auto !important;
+        width: 100% !important;
+        z-index: 60 !important;
         border-radius: 20px 20px 0 0;
         padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
         background: var(--header-bg, var(--surface));
@@ -927,10 +989,23 @@
     <button type="button" class="ca-nav-btn" data-group="settings" onclick="switchTab('settings')"><span class="ic">⚙️</span><span>Ajustes</span></button>
   `;
 
-  const tabsEl = document.querySelector('.header .tabs');
-  if (tabsEl && tabsEl.parentNode) tabsEl.parentNode.insertBefore(navBar, tabsEl);
-  else if (headerRight && headerRight.parentNode) headerRight.parentNode.insertBefore(navBar, headerRight);
-  else if (headerEl) headerEl.appendChild(navBar);
+  // Posiciona fora do .header no celular (evita ficar preso pelo backdrop-filter) e dentro do .header no PC
+  function placeNavBar() {
+    if (window.innerWidth <= 680) {
+      if (navBar.parentNode !== document.body) document.body.appendChild(navBar);
+    } else {
+      const tabsEl = document.querySelector('.header .tabs');
+      if (tabsEl && tabsEl.parentNode) {
+        if (navBar.parentNode !== tabsEl.parentNode) tabsEl.parentNode.insertBefore(navBar, tabsEl);
+      } else if (headerRight && headerRight.parentNode) {
+        if (navBar.parentNode !== headerRight.parentNode) headerRight.parentNode.insertBefore(navBar, headerRight);
+      } else if (headerEl && navBar.parentNode !== headerEl) {
+        headerEl.appendChild(navBar);
+      }
+    }
+  }
+  placeNavBar();
+  window.addEventListener('resize', placeNavBar);
 
   if (headerRight && !document.getElementById('caTourBtn')) {
     const tBtn = document.createElement('button');
@@ -961,12 +1036,11 @@
     bBack.className = 'ca-back-bar';
     bBack.innerHTML = `
       <button type="button" class="btn btn-sm" onclick="switchTab('workouts')">‹ Voltar para Treinos</button>
-      <span class="ca-back-hint">Monte ou edite e toque em Salvar</span>
+      <span class="ca-back-hint">Toque em um grupo para escolher</span>
     `;
     builderPanel.insertBefore(bBack, builderPanel.firstChild);
   }
 
-  // Painel Conquistas / Vales
   let rewardsPanel = document.getElementById('panel-rewards');
   if (!rewardsPanel && mainRoot) {
     rewardsPanel = document.createElement('section');
@@ -975,7 +1049,6 @@
     mainRoot.appendChild(rewardsPanel);
   }
 
-  // Painel Ajustes
   let settingsPanel = document.getElementById('panel-settings');
   if (!settingsPanel && mainRoot) {
     settingsPanel = document.createElement('section');
@@ -984,7 +1057,6 @@
     mainRoot.appendChild(settingsPanel);
   }
 
-  // Voltar dentro de Tema
   const themePanel = document.getElementById('panel-theme');
   if (themePanel && !document.getElementById('caThemeBack')) {
     const back = document.createElement('div');
@@ -994,11 +1066,9 @@
     themePanel.insertBefore(back, themePanel.firstChild);
   }
 
-  // Remove qualquer resto antigo de conquistas na aba Evolução
   const oldMountInProgress = document.getElementById('caAchievementsMount');
   if (oldMountInProgress) oldMountInProgress.remove();
 
-  // Modais
   const valeBackdrop = document.createElement('div');
   valeBackdrop.id = 'caValeBackdrop';
   valeBackdrop.className = 'ca-backdrop';
@@ -1096,7 +1166,7 @@
             </div>
           `;
         }).join('')}</div>`
-      : `<p class="ca-set-desc" style="margin-top:10px;">Nenhum vale disponível no momento. ${redeemedVales.length ? 'Veja os já resgatados no botão <strong>Histórico de vales</strong> ou ' : ''}Crie novos em <strong>Ajustes</strong>.</p>`;
+      : `<p class="ca-set-desc" style="margin-top:10px;">Nenhum vale disponível no momento. ${redeemedVales.length ? 'Veja os já resgatados em <strong>Histórico</strong> ou ' : ''}Crie novos em <strong>Ajustes</strong>.</p>`;
 
     rewardsPanel.innerHTML = `
       <div class="section-head">
@@ -1161,7 +1231,6 @@
     updateRewardsNavBadge();
   }
 
-  // Modal: Resgatar vale (com mensagem pronta pro WhatsApp + move pro histórico)
   function renderValeModal() {
     if (!valeModalId) { valeBackdrop.classList.remove('open'); return; }
     const v = state.rewards.vales.find((x) => x.id === valeModalId);
@@ -1185,7 +1254,6 @@
     `;
   }
 
-  // Modal: Avisar no WhatsApp logo após criar um novo vale
   function renderCreatedValeModal() {
     if (!createdValeModalId) { createdValeBackdrop.classList.remove('open'); return; }
     const v = state.rewards.vales.find((x) => x.id === createdValeModalId);
@@ -1207,7 +1275,6 @@
     `;
   }
 
-  // Modal: Histórico de vales resgatados
   function renderHistoryModal() {
     if (!historyModalOpen) { historyBackdrop.classList.remove('open'); return; }
     ensureRewardsState();
@@ -1246,7 +1313,7 @@
     `;
   }
 
-  // ---------- FILTRO DA ABA EVOLUÇÃO ----------
+  // ---------- FILTRO DA ABA EVOLUÇÃO (100% LARGURA) ----------
   function findProgressSelect() {
     const panel = document.getElementById('panel-progress');
     if (!panel) return null;
@@ -1271,8 +1338,7 @@
         progAllOptions.push({
           value: o.value,
           text: o.textContent,
-          category: (ex && ex.category) ? ex.category : 'Outros',
-          hasHistory: Boolean(ex && getHistory(ex.id).length > 0)
+          category: (ex && ex.category) ? ex.category : 'Outros'
         });
       }
     });
@@ -1281,10 +1347,8 @@
   function getFilteredProgressOptions() {
     const q = normTxt(progFilter.query);
     return progAllOptions.filter((o) => {
-      // Atualiza hasHistory em tempo real
       const ex = EXERCISE_MAP.get(o.value);
       const hasHist = Boolean(ex && getHistory(ex.id).length > 0);
-      o.hasHistory = hasHist;
       if (progFilter.onlyWithHistory && !hasHist) return false;
       if (progFilter.category && o.category !== progFilter.category) return false;
       if (q && !normTxt(o.text).includes(q) && !normTxt(o.category).includes(q)) return false;
@@ -1353,7 +1417,6 @@
     if (isEnhancingProgress) return;
     const panel = document.getElementById('panel-progress');
     if (!panel) return;
-    // Remove se sobrou algum bloco antigo de conquistas na aba Evolução
     const leftover = document.getElementById('caAchievementsMount');
     if (leftover) leftover.remove();
 
@@ -1365,39 +1428,63 @@
       snapshotProgressOptions(sel);
       if (!progAllOptions.length) return;
 
+      // Garante que o container pai empilhe em 100% largura (nunca espremido ao lado do select)
+      const selField = (sel.parentElement && sel.parentElement !== panel && sel.parentElement.querySelectorAll('select').length === 1 && sel.parentElement.children.length <= 2)
+        ? sel.parentElement
+        : sel;
+      if (selField !== sel) selField.classList.add('ca-prog-sel-wrap');
+
+      const outerContainer = selField.parentElement;
+      if (outerContainer && outerContainer !== panel) {
+        outerContainer.classList.add('ca-prog-stack');
+      }
+
       const cats = Array.from(new Set(progAllOptions.map((o) => o.category))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      const withHistList = progAllOptions.filter((o) => {
+        const ex = EXERCISE_MAP.get(o.value);
+        return Boolean(ex && getHistory(ex.id).length > 0);
+      });
+
       let box = document.getElementById('caProgFilterBox');
       if (!box) {
         box = document.createElement('div');
         box.id = 'caProgFilterBox';
         box.className = 'ca-prog-filter';
         box.innerHTML = `
-          <div class="ca-prog-filter-top">
-            <input type="text" id="caProgSearch" class="input" value="${escapeHtml(progFilter.query)}" placeholder="🔎 Buscar exercício..." oninput="CONQUISTAS.setProgQuery(this.value)">
-          </div>
+          <input type="text" id="caProgSearch" class="input" value="${escapeHtml(progFilter.query)}" placeholder="🔎 Buscar exercício por nome ou grupo..." oninput="CONQUISTAS.setProgQuery(this.value)">
           <div class="ca-chip-row-scroll" id="caProgChips"></div>
+          <div id="caProgQuickWrap"></div>
           <div class="ca-prog-meta">
             <span id="caProgCount"></span>
             <button type="button" id="caProgClear" class="ca-prog-clear" style="display:none;" onclick="CONQUISTAS.clearProgFilter()">Limpar filtro</button>
           </div>
         `;
-        const anchor = (sel.parentElement && sel.parentElement !== panel && sel.parentElement.querySelectorAll('select').length === 1 && sel.parentElement.children.length <= 2)
-          ? sel.parentElement
-          : sel;
-        if (anchor.parentNode) anchor.parentNode.insertBefore(box, anchor);
+        if (selField.parentNode) selField.parentNode.insertBefore(box, selField);
       }
 
       const chipsEl = box.querySelector('#caProgChips');
       if (chipsEl) {
-        const histCount = progAllOptions.filter((o) => {
-          const ex = EXERCISE_MAP.get(o.value);
-          return Boolean(ex && getHistory(ex.id).length > 0);
-        }).length;
         chipsEl.innerHTML = `
-          <button type="button" class="chip ${progFilter.onlyWithHistory ? 'active' : ''}" data-prog-hist="1" onclick="CONQUISTAS.toggleProgOnlyHistory()">📈 Com carga (${histCount})</button>
+          <button type="button" class="chip ${progFilter.onlyWithHistory ? 'active' : ''}" data-prog-hist="1" onclick="CONQUISTAS.toggleProgOnlyHistory()">📈 Com carga (${withHistList.length})</button>
           <button type="button" class="chip ${!progFilter.category ? 'active' : ''}" data-prog-cat="" onclick="CONQUISTAS.setProgCat('')">Todos</button>
           ${cats.map((c) => `<button type="button" class="chip ${progFilter.category === c ? 'active' : ''}" data-prog-cat="${escapeHtml(c)}" onclick="CONQUISTAS.setProgCat('${escapeHtml(c.replace(/'/g, "\\'"))}')">${escapeHtml(c)}</button>`).join('')}
         `;
+      }
+
+      const quickWrap = box.querySelector('#caProgQuickWrap');
+      if (quickWrap) {
+        if (withHistList.length > 0) {
+          quickWrap.innerHTML = `
+            <div class="ca-prog-quick">
+              <span class="ca-prog-quick-lbl">Atalho rápido (já têm carga):</span>
+              <div class="ca-chip-row-scroll">
+                ${withHistList.slice(0, 15).map((o) => `<button type="button" class="chip ${sel.value === o.value ? 'active' : ''}" onclick="CONQUISTAS.pickProgExercise('${o.value}')">${escapeHtml(o.text)}</button>`).join('')}
+              </div>
+            </div>
+          `;
+        } else {
+          quickWrap.innerHTML = '';
+        }
       }
 
       applyProgressSelectFilter(sel, false);
@@ -1406,12 +1493,8 @@
     }
   }
 
-  // ---------- OTIMIZAÇÃO DE MONTAR (#panel-builder) ----------
+  // ---------- MONTAR (#panel-builder): GAVETAS POR GRUPO + SELECIONADOS DISTINTOS ----------
   function findBuilderSelectedList(panel) {
-    if (cachedBuilderSelList && cachedBuilderSelList.isConnected && panel.contains(cachedBuilderSelList)) {
-      return cachedBuilderSelList;
-    }
-    // Procura cabeçalho com texto "Selecionados"
     const labels = Array.from(panel.querySelectorAll('h2,h3,h4,strong,label,.label,span,div'))
       .filter((el) => {
         if (el.closest('#caBuilderBack') || el.closest('#caBuilderJump')) return false;
@@ -1425,49 +1508,38 @@
         const next = node.nextElementSibling;
         if (next && !next.matches('h1,h2,h3,h4,button,input,select')) {
           if (/list|items|rows|sel|chosen|ex/i.test(`${next.id} ${next.className}`) || next.children.length > 0) {
-            cachedBuilderSelList = next;
             return next;
           }
         }
         node = node.parentElement;
       }
     }
-
     const byAttr = panel.querySelector('[id*="selected" i]:not(button):not(input), [class*="selected-list" i], [class*="selected-ex" i]');
-    if (byAttr && !byAttr.matches('button,input,span,p')) {
-      cachedBuilderSelList = byAttr;
-      return byAttr;
-    }
+    if (byAttr && !byAttr.matches('button,input,span,p')) return byAttr;
     return null;
   }
 
   function findBuilderCatalog(panel, selList) {
-    if (cachedBuilderCatalog && cachedBuilderCatalog.isConnected && panel.contains(cachedBuilderCatalog)) {
-      return cachedBuilderCatalog;
-    }
     const exNamesNorm = EXERCISES.map((e) => normTxt(e.name)).filter((n) => n.length >= 4);
-
     let bestEl = null;
     let bestScore = Infinity;
 
     Array.from(panel.querySelectorAll('div, ul, section')).forEach((el) => {
-      if (el.closest('#caBuilderBack') || el.closest('#caBuilderJump') || el.closest('#caBuilderFilterBar')) return;
+      if (el.closest('#caBuilderBack') || el.closest('#caBuilderJump')) return;
       if (selList && (el === selList || el.contains(selList) || selList.contains(el))) return;
       const kids = Array.from(el.children);
-      if (kids.length < 8) return;
+      if (kids.length < 3) return;
       let exHits = 0;
       for (const ch of kids) {
         const txt = normTxt(ch.textContent || '');
-        if (!txt || txt.length > 180) continue;
+        if (!txt || txt.length > 200) continue;
         if (exNamesNorm.some((nm) => txt.includes(nm))) exHits++;
       }
-      if (exHits >= 8 && el.querySelectorAll('*').length < bestScore) {
+      if (exHits >= 3 && el.querySelectorAll('*').length < bestScore) {
         bestScore = el.querySelectorAll('*').length;
         bestEl = el;
       }
     });
-
-    cachedBuilderCatalog = bestEl;
     return bestEl;
   }
 
@@ -1479,20 +1551,6 @@
       return false;
     }
     return true;
-  }
-
-  function applyBuilderCatalogFilter(catEl) {
-    if (!catEl || !document.getElementById('caBuilderFilterBar')) return;
-    const q = normTxt(builderFilterQuery);
-    const cat = normTxt(builderFilterCat);
-    Array.from(catEl.children).forEach((ch) => {
-      if (ch.id === 'caBuilderFilterBar') return;
-      const txt = normTxt(ch.textContent || '');
-      const matchObj = EXERCISES.find((e) => txt.includes(normTxt(e.name)));
-      const okQ = !q || txt.includes(q);
-      const okC = !cat || (matchObj && normTxt(matchObj.category || '') === cat) || txt.includes(cat);
-      ch.style.display = okQ && okC ? '' : 'none';
-    });
   }
 
   function scheduleEnhanceBuilder() {
@@ -1518,7 +1576,7 @@
       const selList = findBuilderSelectedList(panel);
       const catEl = findBuilderCatalog(panel, selList);
 
-      // 1) Destaca cada exercício dentro de "Selecionados"
+      // 1) Diferencia bem cada exercício dentro de "Selecionados"
       let selCount = 0;
       if (selList) {
         selList.classList.add('ca-sel-list');
@@ -1534,48 +1592,98 @@
         });
       }
 
-      // 2) Torna o catálogo compacto com scroll interno (evita rolar a página inteira)
+      // 2) Organiza catálogo de exercícios em gavetas retráteis (Accordion por grupo muscular)
       if (catEl) {
-        catEl.classList.add('ca-cat-scroll');
-        catEl.classList.toggle('expanded', builderCatalogExpanded);
-
-        // Se já existe barra de chips acima do catálogo, transforma em linha horizontal rolável no celular
         const parentCard = catEl.parentElement;
+        let hasSearch = false;
+        let activeChipTxt = 'todos';
+
         if (parentCard) {
           Array.from(parentCard.children).forEach((sib) => {
-            if (sib === catEl || sib.id === 'caBuilderFilterBar') return;
+            if (sib === catEl) return;
             const chipsInside = sib.querySelectorAll('.chip, button');
             if (chipsInside.length >= 4 && !sib.querySelector('input, select')) {
               sib.classList.add('ca-chip-row-scroll');
             }
           });
-
-          // Só injeta filtro próprio caso o card não tenha campo de busca nativo
-          const hasNativeSearch = Boolean(
-            Array.from(parentCard.querySelectorAll('input[type="text"], input[type="search"], input:not([type])'))
-              .find((inp) => !catEl.contains(inp) && !inp.closest('#caBuilderFilterBar'))
-          );
-          if (!hasNativeSearch && !document.getElementById('caBuilderFilterBar')) {
-            const cats = Array.from(new Set(EXERCISES.map((e) => e.category || 'Outros'))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-            const fBar = document.createElement('div');
-            fBar.id = 'caBuilderFilterBar';
-            fBar.className = 'ca-builder-filter-bar';
-            fBar.innerHTML = `
-              <input type="text" class="input" id="caBuilderSearchInp" value="${escapeHtml(builderFilterQuery)}" placeholder="🔎 Filtrar exercícios..." oninput="CONQUISTAS.setBuilderFilterQuery(this.value)">
-              <div class="ca-chip-row-scroll">
-                <button type="button" class="chip ${!builderFilterCat ? 'active' : ''}" data-bcat="" onclick="CONQUISTAS.setBuilderFilterCat('')">Todos</button>
-                ${cats.map((c) => `<button type="button" class="chip ${builderFilterCat === c ? 'active' : ''}" data-bcat="${escapeHtml(c)}" onclick="CONQUISTAS.setBuilderFilterCat('${escapeHtml(c.replace(/'/g, "\\'"))}')">${escapeHtml(c)}</button>`).join('')}
-              </div>
-            `;
-            parentCard.insertBefore(fBar, catEl);
-          }
-          if (document.getElementById('caBuilderFilterBar')) {
-            applyBuilderCatalogFilter(catEl);
-          }
+          const searchInp = parentCard.querySelector('input[type="text"], input[type="search"], input:not([type])');
+          hasSearch = Boolean(searchInp && searchInp.value.trim().length > 0);
+          const activeChip = Array.from(parentCard.querySelectorAll('.chip.active, button.active'))
+            .find((b) => !b.closest('#caBuilderJump'));
+          if (activeChip) activeChipTxt = normTxt(activeChip.textContent || '');
         }
+
+        const isFiltered = hasSearch || (activeChipTxt && activeChipTxt !== 'todos');
+
+        // Agrupa os filhos diretos do catálogo em { headerEl, groupKey, rows }
+        const sections = [];
+        let curSec = null;
+        Array.from(catEl.children).forEach((ch) => {
+          const hasCheck = Boolean(ch.querySelector('input[type="checkbox"]'));
+          const hasHelp = Boolean(ch.querySelector('.help-btn'));
+          const clone = ch.cloneNode(true);
+          clone.querySelectorAll('.ca-acc-meta').forEach((m) => m.remove());
+          const rawLabel = (clone.textContent || '').trim();
+
+          if (!hasCheck && !hasHelp && rawLabel.length > 0 && rawLabel.length <= 45) {
+            const gKey = normTxt(rawLabel.replace(/\(\d+\)/g, '').trim()) || rawLabel;
+            curSec = { headerEl: ch, groupKey: gKey, rows: [] };
+            sections.push(curSec);
+          } else if (curSec) {
+            curSec.rows.push(ch);
+          }
+        });
+
+        sections.forEach((sec) => {
+          let checkedInGroup = 0;
+          sec.rows.forEach((r) => {
+            const cb = r.querySelector('input[type="checkbox"]');
+            const isChecked = Boolean(cb && cb.checked);
+            if (isChecked) checkedInGroup++;
+            r.classList.toggle('ca-cat-checked', isChecked);
+          });
+
+          const isOpen = isFiltered || builderForceAllOpen || builderOpenGroups.has(sec.groupKey);
+
+          sec.headerEl.classList.add('ca-acc-head');
+          sec.headerEl.classList.toggle('open', isOpen);
+          sec.headerEl.classList.toggle('has-sel', checkedInGroup > 0);
+          sec.headerEl.dataset.caGroup = sec.groupKey;
+
+          let meta = sec.headerEl.querySelector('.ca-acc-meta');
+          if (!meta) {
+            meta = document.createElement('span');
+            meta.className = 'ca-acc-meta';
+            sec.headerEl.appendChild(meta);
+          }
+          const nextMetaHtml = `${checkedInGroup > 0 ? `<span class="ca-acc-sel-pill">${checkedInGroup} ✓</span>` : ''}<span class="ca-acc-arrow">${isOpen ? '▾' : '▸'}</span>`;
+          if (meta.innerHTML !== nextMetaHtml) meta.innerHTML = nextMetaHtml;
+
+          if (!sec.headerEl.dataset.caBound) {
+            sec.headerEl.dataset.caBound = '1';
+            sec.headerEl.addEventListener('click', () => {
+              const g = sec.headerEl.dataset.caGroup;
+              if (builderForceAllOpen) {
+                builderForceAllOpen = false;
+                sections.forEach((s) => {
+                  if (s.groupKey !== g) builderOpenGroups.add(s.groupKey);
+                });
+              } else if (builderOpenGroups.has(g)) {
+                builderOpenGroups.delete(g);
+              } else {
+                builderOpenGroups.add(g);
+              }
+              enhanceBuilder();
+            });
+          }
+
+          sec.rows.forEach((r) => {
+            r.style.display = isOpen ? '' : 'none';
+          });
+        });
       }
 
-      // 3) Barra sticky de salto rápido dentro do Montar > Editar/Criar
+      // 3) Barra fixa no topo do editor para navegar rápido
       let jump = document.getElementById('caBuilderJump');
       if (!jump) {
         jump = document.createElement('div');
@@ -1585,11 +1693,12 @@
         if (backBar && backBar.nextSibling) panel.insertBefore(jump, backBar.nextSibling);
         else panel.insertBefore(jump, panel.firstChild);
       }
-      jump.innerHTML = `
-        <button type="button" class="ca-jump-pill" onclick="CONQUISTAS.builderJumpTo('catalog')">➕ Exercícios</button>
+      const nextJumpHtml = `
+        <button type="button" class="ca-jump-pill" onclick="CONQUISTAS.builderJumpTo('catalog')">➕ Grupos</button>
         <button type="button" class="ca-jump-pill" onclick="CONQUISTAS.builderJumpTo('selected')">✓ Selecionados (${selCount})</button>
-        <button type="button" class="ca-jump-pill ${builderCatalogExpanded ? 'active' : ''}" onclick="CONQUISTAS.toggleBuilderCatalogExpand()">${builderCatalogExpanded ? '↕ Compactar' : '↕ Ver tudo'}</button>
+        <button type="button" class="ca-jump-pill ${builderForceAllOpen ? 'active' : ''}" onclick="CONQUISTAS.toggleBuilderAllGroups()">${builderForceAllOpen ? '▾ Fechar grupos' : '▸ Abrir todos'}</button>
       `;
+      if (jump.innerHTML !== nextJumpHtml) jump.innerHTML = nextJumpHtml;
     } finally {
       isEnhancingBuilder = false;
       builderObs.observe(panel, { childList: true, subtree: true });
@@ -1715,9 +1824,9 @@
             <button type="button" class="btn btn-sm btn-primary" onclick="CONQUISTAS.openTour(0)">Rever tour</button>
           </div>
           <div class="ca-guide-grid">
-            <div class="ca-guide-step"><strong>1. Montar</strong><span>Crie treinos em <em>Treinos</em> e monte os dias em <em>Semana</em>.</span></div>
+            <div class="ca-guide-step"><strong>1. Montar</strong><span>Abra os grupos musculares em <em>Treinos</em> e monte a <em>Semana</em>.</span></div>
             <div class="ca-guide-step"><strong>2. Treinar</strong><span>Toque em <em>Começar treino</em> pra fazer 1 exercício por vez.</span></div>
-            <div class="ca-guide-step"><strong>3. Evolução</strong><span>Filtre e veja os gráficos e recordes de cada exercício.</span></div>
+            <div class="ca-guide-step"><strong>3. Evolução</strong><span>Filtre por grupo ou exercícios com carga para ver o gráfico.</span></div>
             <div class="ca-guide-step"><strong>4. Conquistas</strong><span>Acompanhe medalhas, vales (com foto!) e histórico.</span></div>
           </div>
         </div>
@@ -1846,7 +1955,7 @@
     {
       icon: '🗂️',
       title: '1. Monte sua rotina',
-      text: 'Na aba Montar, crie ou edite seus treinos (com catálogo compacto e selecionados numerados) e organize os dias em Semana.'
+      text: 'Na aba Montar, toque nos grupos musculares (Peito, Costas, Pernas...) para abrir e escolher exercícios sem rolagem infinita, e monte os dias em Semana.'
     },
     {
       icon: '🏋️',
@@ -1856,7 +1965,7 @@
     {
       icon: '📈',
       title: '3. Evolução com filtro',
-      text: 'Na aba Evolução, busque ou filtre por grupo muscular / exercícios com carga para ver o gráfico certo rapidinho.'
+      text: 'Na aba Evolução, busque por nome, filtre por grupo muscular ou toque direto nos exercícios que já têm carga registrada.'
     },
     {
       icon: '🏆',
@@ -1907,7 +2016,11 @@
     prevSwitchTab(tab);
     updateNavUI(tab);
     if (tab === 'progress') setTimeout(enhanceProgressFilter, 0);
-    if (tab === 'builder') setTimeout(enhanceBuilder, 0);
+    if (tab === 'builder') {
+      builderOpenGroups.clear();
+      builderForceAllOpen = false;
+      setTimeout(enhanceBuilder, 0);
+    }
   };
 
   const prevRenderProgress = window.renderProgress;
@@ -2158,6 +2271,21 @@
       const sel = findProgressSelect();
       if (sel) applyProgressSelectFilter(sel, true);
     },
+    pickProgExercise(exId) {
+      progFilter.query = '';
+      progFilter.category = '';
+      progFilter.onlyWithHistory = false;
+      const inp = document.getElementById('caProgSearch');
+      if (inp) inp.value = '';
+      updateProgressChipStates();
+      const sel = findProgressSelect();
+      if (sel) {
+        applyProgressSelectFilter(sel, false);
+        sel.value = exId;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        enhanceProgressFilter();
+      }
+    },
     clearProgFilter() {
       progFilter.query = '';
       progFilter.category = '';
@@ -2169,40 +2297,22 @@
       if (sel) applyProgressSelectFilter(sel, true);
     },
 
-    // Otimização de Montar (#panel-builder)
+    // Montar (#panel-builder): saltos & gavetas
     builderJumpTo(target) {
       const panel = document.getElementById('panel-builder');
       if (!panel) return;
       const selList = findBuilderSelectedList(panel);
       const catEl = findBuilderCatalog(panel, selList);
-      const el = target === 'selected' ? selList : (document.getElementById('caBuilderFilterBar') || catEl);
+      const el = target === 'selected' ? selList : catEl;
       if (el) {
         const y = el.getBoundingClientRect().top + window.scrollY - 76;
         window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
       }
     },
-    toggleBuilderCatalogExpand() {
-      builderCatalogExpanded = !builderCatalogExpanded;
+    toggleBuilderAllGroups() {
+      builderForceAllOpen = !builderForceAllOpen;
+      if (!builderForceAllOpen) builderOpenGroups.clear();
       enhanceBuilder();
-    },
-    setBuilderFilterQuery(val) {
-      builderFilterQuery = val;
-      const panel = document.getElementById('panel-builder');
-      if (panel) {
-        const catEl = findBuilderCatalog(panel, findBuilderSelectedList(panel));
-        if (catEl) applyBuilderCatalogFilter(catEl);
-      }
-    },
-    setBuilderFilterCat(cat) {
-      builderFilterCat = builderFilterCat === cat ? '' : cat;
-      document.querySelectorAll('#caBuilderFilterBar [data-bcat]').forEach((b) => {
-        b.classList.toggle('active', b.dataset.bcat === builderFilterCat);
-      });
-      const panel = document.getElementById('panel-builder');
-      if (panel) {
-        const catEl = findBuilderCatalog(panel, findBuilderSelectedList(panel));
-        if (catEl) applyBuilderCatalogFilter(catEl);
-      }
     },
 
     async installApp() {
