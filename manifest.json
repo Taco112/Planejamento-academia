@@ -1,0 +1,19 @@
+{
+  "name": "Planejamento de Academia",
+  "short_name": "Treinos",
+  "description": "Planejador de treinos com cargas, séries, descanso e evolução.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fcf8fa",
+  "theme_color": "#c23b70",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
