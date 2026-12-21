@@ -466,9 +466,13 @@
     <button type="button" class="ca-nav-btn" data-group="progress" onclick="switchTab('progress')"><span class="ic">📈</span><span>Evolução</span></button>
     <button type="button" class="ca-nav-btn" data-group="settings" onclick="switchTab('settings')"><span class="ic">⚙️</span><span>Ajustes</span></button>
   `;
-  if (headerEl) {
-    if (headerRight) headerEl.insertBefore(navBar, headerRight);
-    else headerEl.appendChild(navBar);
+  const tabsEl = document.querySelector('.header .tabs');
+  if (tabsEl && tabsEl.parentNode) {
+    tabsEl.parentNode.insertBefore(navBar, tabsEl);
+  } else if (headerRight && headerRight.parentNode) {
+    headerRight.parentNode.insertBefore(navBar, headerRight);
+  } else if (headerEl) {
+    headerEl.appendChild(navBar);
   }
 
   if (headerRight && !document.getElementById('caTourBtn')) {
