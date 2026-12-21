@@ -1,4 +1,4 @@
-/* Planejamento de Academia — Bottom Nav Fixo, Evolução 100% Largura, Montar em Gavetas (Accordion), Conquistas/Vales + Histórico & WhatsApp */
+/* Planejamento de Academia — Treinar Limpo + Dia Leve c/ Campo + Reajuste Automático + Calendário de Emojis em Evolução + 64 Conquistas/Vales + WhatsApp */
 (function () {
   'use strict';
 
@@ -20,6 +20,26 @@
     prs: 'Recordes (PR)'
   };
 
+  const MOOD_PRESETS = [
+    { emoji: '😄', label: 'Ótimo' },
+    { emoji: '🙂', label: 'De boa' },
+    { emoji: '😴', label: 'Cansada' },
+    { emoji: '🩹', label: 'Desconforto' }
+  ];
+
+  function todayDateKey() {
+    if (typeof todayKey === 'function') return todayKey();
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function formatDateBR(dateStr) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ''));
+    if (!m) return String(dateStr || '');
+    const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return dt.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
+  }
+
   function ensureRewardsState() {
     let changed = false;
     if (!state.rewards || typeof state.rewards !== 'object') {
@@ -28,7 +48,8 @@
         vales: DEFAULT_VALES.map((v) => ({ ...v })),
         lastBackupAt: null,
         backupSnoozeUntil: null,
-        unlockedIds: []
+        unlockedIds: [],
+        dayLogs: {}
       };
       changed = true;
     }
@@ -46,6 +67,10 @@
       state.rewards.unlockedIds = [];
       changed = true;
     }
+    if (!state.rewards.dayLogs || typeof state.rewards.dayLogs !== 'object') {
+      state.rewards.dayLogs = {};
+      changed = true;
+    }
     if (changed) persist();
   }
 
@@ -59,6 +84,148 @@
     if (typeof normalize === 'function') return normalize(str);
     return String(str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
   }
+
+  // ---------- REGISTRO DE EMOÇÕES & NOTAS DO DIA ----------
+  function getDayLog(dateStr) {
+    ensureRewardsState();
+    const fromRewards = state.rewards.dayLogs[dateStr];
+    if (fromRewards && (fromRewards.emoji || fromRewards.label || fromRewards.note)) {
+      return fromRewards;
+    }
+    // Compatibilidade com possíveis chaves salvas pelo treino-extras.js
+    const extraStores = [state.moodLogs, state.dailyMoods, state.moods, state.dayNotes];
+    for (const st of extraStores) {
+      if (st && typeof st === 'object' && st[dateStr]) {
+        const item = st[dateStr];
+        if (typeof item === 'string') return { emoji: '📝', label: 'Anotação', note: item };
+        if (typeof item === 'object') {
+          const found = MOOD_PRESETS.find((p) => normTxt(p.label) === normTxt(item.label || item.mood || ''));
+          return {
+            emoji: item.emoji || (found ? found.emoji : '🙂'),
+            label: item.label || item.mood || (found ? found.label : 'Registro'),
+            note: item.note || item.text || item.comment || ''
+          };
+        }
+      }
+    }
+    const ci = state.checkins && state.checkins[dateStr];
+    if (ci && (ci.mood || ci.moodEmoji || ci.moodNote || ci.lightNote)) {
+      const found = MOOD_PRESETS.find((p) => normTxt(p.label) === normTxt(ci.mood || ''));
+      return {
+        emoji: ci.moodEmoji || (found ? found.emoji : (ci.status === 'light' ? '🌿' : '📝')),
+        label: ci.mood || (ci.status === 'light' ? 'Dia mais leve' : 'Registro'),
+        note: ci.moodNote || ci.lightNote || ci.note || ''
+      };
+    }
+    return null;
+  }
+
+  function saveDayLog(dateStr, data) {
+    ensureRewardsState();
+    state.rewards.dayLogs[dateStr] = {
+      emoji: data.emoji || '🙂',
+      label: data.label || 'Registro',
+      note: String(data.note || '').trim(),
+      savedAt: Date.now()
+    };
+    persist();
+  }
+
+  // ---------- REAJUSTE AUTOMÁTICO POR AUSÊNCIA DE CHECK-IN ----------
+  let lastAutoCheckDate = '';
+  let manualBypassDate = '';
+
+  function getScheduledWorkoutForDate(dateStr) {
+    try {
+      if (typeof getPlannedForDate === 'function') return getPlannedForDate(dateStr);
+      if (typeof getWorkoutForDate === 'function') return getWorkoutForDate(dateStr);
+    } catch { /* fallback abaixo */ }
+
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+    if (!m) return null;
+    const dow = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getDay();
+    if (Array.isArray(state.schedule)) return state.schedule[dow] || null;
+    if (state.schedule && typeof state.schedule === 'object') return state.schedule[dow] || null;
+    if (state.calendar && typeof state.calendar === 'object') return state.calendar[dow] || null;
+    return null;
+  }
+
+  function autoAdjustMissedDays(force) {
+    const tk = todayDateKey();
+    if (!force && lastAutoCheckDate === tk) return false;
+    lastAutoCheckDate = tk;
+
+    const checkins = state.checkins || {};
+    const existingKeys = Object.keys(checkins).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
+    if (!existingKeys.length) return false;
+
+    const firstKey = existingKeys[0];
+    const now = new Date();
+    let changed = false;
+
+    // Verifica os últimos 21 dias anteriores a hoje (a partir do início do histórico)
+    for (let i = 1; i <= 21; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const dk = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (dk < firstKey || dk >= tk) continue;
+      if (dk === manualBypassDate) continue;
+
+      const ci = checkins[dk];
+      if (ci && (ci.status === 'done' || ci.status === 'light' || ci.status === 'missed' || ci.status === 'rest')) {
+        continue;
+      }
+
+      const planned = getScheduledWorkoutForDate(dk);
+      if (planned) {
+        state.checkins[dk] = { status: 'missed', auto: true };
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      persist();
+    }
+    return changed;
+  }
+
+  // ---------- TELA ACESA (WAKE LOCK) MOVIDA PARA AJUSTES ----------
+  let customWakeLock = null;
+
+  function isKeepScreenOn() {
+    return Boolean(state.extrasConfig && state.extrasConfig.keepScreenOn);
+  }
+
+  async function syncWakeLockState() {
+    const wantOn = isKeepScreenOn();
+    // Se existir o botão original do treino-extras.js, sincroniza com ele
+    const origBtn = Array.from(document.querySelectorAll('#panel-today button')).find((b) =>
+      /tela\s*(normal|ativa|ligada|acesa)/i.test(b.textContent || '')
+    );
+    if (origBtn) {
+      const currentlyNormal = /normal/i.test(origBtn.textContent || '');
+      if (wantOn && currentlyNormal) origBtn.click();
+      else if (!wantOn && !currentlyNormal) origBtn.click();
+      return;
+    }
+    // Fallback direto pela Screen Wake Lock API
+    if (wantOn) {
+      if ('wakeLock' in navigator && !customWakeLock) {
+        try {
+          customWakeLock = await navigator.wakeLock.request('screen');
+          customWakeLock.addEventListener('release', () => { customWakeLock = null; });
+        } catch { /* ignore */ }
+      }
+    } else if (customWakeLock) {
+      try { await customWakeLock.release(); } catch { /* ignore */ }
+      customWakeLock = null;
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && isKeepScreenOn()) {
+      syncWakeLockState();
+    }
+  });
 
   // ---------- WHATSAPP (DIRETO NO APP + COMPARTILHAR + COPIAR) ----------
   function isMobileDevice() {
@@ -107,17 +274,6 @@
     }
     ta.remove();
   }
-  async function shareMessageNative(msg, title) {
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: title || 'Planejamento de Academia', text: msg });
-        return;
-      } catch (e) {
-        if (e && e.name === 'AbortError') return;
-      }
-    }
-    openWhatsAppText(msg);
-  }
   function buildValeCreatedMsg(v) {
     const metaTxt = `${METRIC_LABELS[v.metric] || v.metric}: meta ${v.target}`;
     return (
@@ -137,7 +293,7 @@
     );
   }
 
-  // ---------- MÉTRICAS & CONQUISTAS (EDITE AQUI PARA ADICIONAR/ALTERAR) ----------
+  // ---------- MÉTRICAS & 64 CONQUISTAS (EDITE AQUI PARA ADICIONAR/ALTERAR) ----------
   function computeMetrics() {
     ensureRewardsState();
     const now = new Date();
@@ -250,7 +406,6 @@
   }
 
   function buildBadges(mt) {
-    // Basta adicionar, remover ou mudar números neste array `raw`:
     const raw = [
       // Total de treinos
       { id: 'b_first', icon: '🌱', title: 'Primeiro passo', desc: 'Primeiro check-in de treino.', cur: mt.total_workouts, target: 1, unit: 'treino' },
@@ -378,8 +533,11 @@
   let valeModalId = null;
   let createdValeModalId = null;
   let historyModalOpen = false;
+  let dayDetailDate = null;
   let badgeFilter = 'all';
   let tourStep = 0;
+  let lightBoxOpen = false;
+  let showDaySelectorManual = false;
 
   // Filtro da aba Evolução
   const progFilter = { query: '', category: '', onlyWithHistory: false };
@@ -387,11 +545,14 @@
   let progPlaceholder = null;
   let isEnhancingProgress = false;
 
-  // Gavetas (Accordion) e Selecionados em Montar (#panel-builder)
+  // Gavetas (Accordion) e Selecionados em Montar
   const builderOpenGroups = new Set();
   let builderForceAllOpen = false;
   let builderRaf = null;
   let isEnhancingBuilder = false;
+
+  let todayRaf = null;
+  let isDecoratingToday = false;
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -407,12 +568,12 @@
       max-width: 100%;
       -webkit-text-size-adjust: 100%;
     }
-    button, a, select, input, label {
+    button, a, select, input, label, textarea {
       -webkit-tap-highlight-color: transparent;
       touch-action: manipulation;
     }
 
-   .header .tabs { display: none !important; }
+    .header .tabs { display: none !important; }
     .header-right > button:not(#caTourBtn),
     #temaNavBtn { display: none !important; }
 
@@ -470,6 +631,62 @@
       font-weight: 700 !important;
     }
     .ca-btn-wa:hover { background: #15803d !important; border-color: #15803d !important; }
+
+    /* Oculta elementos poluídos da aba Treinar */
+    .ca-hidden-by-clean { display: none !important; }
+
+    /* Área limpa de "Mais leve" acima do Começar treino */
+    .ca-light-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 8px 0 10px;
+    }
+    .ca-light-trigger {
+      width: 100%;
+      justify-content: center;
+      border: 1.5px solid var(--border-strong);
+      background: var(--bg);
+      font-weight: 700;
+    }
+    .ca-light-trigger.is-light {
+      background: var(--success-soft);
+      border-color: var(--success-border);
+      color: var(--success);
+    }
+    .ca-light-drawer {
+      background: var(--bg);
+      border: 1.5px solid var(--accent-border, var(--border));
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .ca-light-drawer label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .ca-light-saved-note {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      background: var(--bg);
+      border: 1px dashed var(--border-strong);
+      border-radius: 10px;
+      padding: 7px 10px;
+    }
+    .ca-swap-day-link {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 600;
+      text-decoration: underline;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
 
     /* Sub-barra em Montar */
     .ca-subnav {
@@ -673,7 +890,7 @@
       background: var(--text-secondary);
     }
 
-    /* Aba Evolução: empilhamento 100% largura sem espremer */
+    /* Aba Evolução: empilhamento 100% largura + calendário com emojis clicáveis */
     .ca-prog-stack {
       display: flex !important;
       flex-direction: column !important;
@@ -742,6 +959,17 @@
       cursor: pointer;
       padding: 0;
       text-decoration: underline;
+    }
+    .tp-mcell.ca-has-log {
+      cursor: pointer !important;
+      border-color: var(--accent-border, var(--accent)) !important;
+      position: relative;
+    }
+    .ca-cal-emoji {
+      display: block;
+      font-size: 0.92rem;
+      line-height: 1.1;
+      margin-top: 2px;
     }
 
     /* Aviso de backup */
@@ -967,7 +1195,7 @@
       .ca-guide-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
 
-    /* ============ POLIMENTO MOBILE REAL (<= 680px) ============ */
+    /* ============ POLIMENTO MOBILE (<= 680px) ============ */
     @media (max-width: 680px) {
       .header {
         padding: 10px 12px 8px !important;
@@ -990,17 +1218,7 @@
       .section-head h2 { font-size: 1.25rem !important; }
 
       /* Hero da aba Treinar */
-      .hoje-hero-head { flex-direction: column !important; align-items: stretch !important; gap: 12px !important; }
-      .hoje-checkin-group { display: flex !important; flex-wrap: wrap !important; gap: 6px !important; width: 100% !important; }
-      .hoje-checkin-group .btn {
-        flex: 1 1 30% !important;
-        min-width: 0 !important;
-        min-height: 44px !important;
-        padding: 8px 6px !important;
-        font-size: 0.8rem !important;
-        justify-content: center !important;
-        text-align: center !important;
-      }
+      .hoje-hero-head { flex-direction: column !important; align-items: stretch !important; gap: 10px !important; }
       .hoje-stats, .hoje-stat-row {
         display: grid !important;
         grid-template-columns: 1fr 1fr !important;
@@ -1013,29 +1231,6 @@
         padding: 8px 10px !important;
         font-size: 0.78rem !important;
       }
-
-      /* Lista de exercícios */
-      .hoje-ex-row {
-        flex-direction: column !important;
-        align-items: stretch !important;
-        gap: 10px !important;
-        padding: 13px !important;
-        border-radius: 14px !important;
-      }
-      .hoje-ex-info { width: 100% !important; min-width: 0 !important; }
-      .hoje-ex-name { flex-wrap: wrap !important; gap: 6px !important; font-size: 0.96rem !important; }
-      .help-btn { min-width: 30px !important; min-height: 30px !important; }
-      .ex-controls {
-        width: 100% !important;
-        display: flex !important;
-        flex-wrap: wrap !important;
-        align-items: center !important;
-        justify-content: space-between !important;
-        gap: 6px !important;
-      }
-      .ex-controls .te-qty-wrap { flex: 1 1 auto; min-width: 140px; }
-      .ex-controls .te-qty-wrap input { width: 68px !important; min-height: 38px !important; text-align: center !important; }
-      .ex-controls .save-load-btn { min-height: 38px !important; padding: 0 12px !important; }
 
       /* Calendários compactos */
       .hoje-cal-grid { gap: 3px !important; }
@@ -1061,7 +1256,7 @@
       .tp-month-card .tp-mgrid { gap: 3px !important; }
       .tp-month-card .tp-mcell {
         padding: 4px 2px !important;
-        min-height: 44px !important;
+        min-height: 46px !important;
         min-width: 0 !important;
         font-size: 0.72rem !important;
         border-radius: 8px !important;
@@ -1072,7 +1267,7 @@
       .ca-badges-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
       .ca-form-grid { grid-template-columns: 1fr !important; }
 
-     /* Abas fixas no topo dentro do cabeçalho */
+      /* Abas no topo dentro do cabeçalho */
       .ca-nav {
         order: 3;
         flex: 1 0 100%;
@@ -1131,12 +1326,6 @@
         transform: scale(0.78);
         transform-origin: bottom right;
         z-index: 44 !important;
-      }      .ee-wrap {
-        bottom: calc(74px + env(safe-area-inset-bottom)) !important;
-        right: 6px !important;
-        transform: scale(0.78);
-        transform-origin: bottom right;
-        z-index: 44 !important;
       }
       .toast {
         top: calc(64px + env(safe-area-inset-top)) !important;
@@ -1161,7 +1350,7 @@
   `;
   document.head.appendChild(style);
 
-  // ---------- INJETA NAVEGAÇÃO (5 ABAS), SUB-BAR, PAINÉIS & MODAIS ----------
+  // ---------- INJETA NAVEGAÇÃO (5 ABAS NO TOPO), SUB-BAR, PAINÉIS & MODAIS ----------
   const headerEl = document.querySelector('.header');
   const headerRight = document.querySelector('.header-right');
 
@@ -1177,7 +1366,6 @@
     <button type="button" class="ca-nav-btn" data-group="settings" onclick="switchTab('settings')"><span class="ic">⚙️</span><span>Ajustes</span></button>
   `;
 
-// Mantém a barra de abas sempre no topo dentro do cabeçalho (PC e celular)
   const tabsEl = document.querySelector('.header .tabs');
   if (tabsEl && tabsEl.parentNode) tabsEl.parentNode.insertBefore(navBar, tabsEl);
   else if (headerEl) headerEl.appendChild(navBar);
@@ -1259,6 +1447,11 @@
   historyBackdrop.className = 'ca-backdrop';
   document.body.appendChild(historyBackdrop);
 
+  const dayDetailBackdrop = document.createElement('div');
+  dayDetailBackdrop.id = 'caDayDetailBackdrop';
+  dayDetailBackdrop.className = 'ca-backdrop';
+  document.body.appendChild(dayDetailBackdrop);
+
   const tourBackdrop = document.createElement('div');
   tourBackdrop.id = 'caTourBackdrop';
   tourBackdrop.className = 'ca-backdrop';
@@ -1294,6 +1487,232 @@
       });
     }
     updateRewardsNavBadge();
+  }
+
+  // ---------- LIMPEZA E SIMPLIFICAÇÃO DA ABA TREINAR (#panel-today) ----------
+  function findStartWorkoutBtn(panel) {
+    return Array.from(panel.querySelectorAll('button')).find((b) =>
+      /come[cç]ar treino|continuar treino|modo foco/i.test(b.textContent || '')
+    ) || null;
+  }
+
+  function findMoodSection(panel) {
+    const heading = Array.from(panel.querySelectorAll('div,span,p,h3,h4,strong')).find((el) => {
+      const t = (el.textContent || '').trim();
+      return /^como foi hoje\??$/i.test(t) && el.children.length === 0;
+    });
+    if (!heading) return null;
+    // Sobe até o bloco específico de "Como foi hoje?" (sem pegar o card inteiro do treino)
+    let box = heading.parentElement;
+    while (box && box !== panel) {
+      const hasStartBtn = Boolean(findStartWorkoutBtn(box));
+      if (!hasStartBtn && box.querySelectorAll('button').length >= 3) {
+        return box;
+      }
+      box = box.parentElement;
+    }
+    return heading.parentElement;
+  }
+
+  function scheduleDecorateToday() {
+    if (todayRaf) return;
+    todayRaf = requestAnimationFrame(() => {
+      todayRaf = null;
+      decorateTodayClean();
+    });
+  }
+
+  const todayPanel = document.getElementById('panel-today');
+  const todayObs = new MutationObserver(() => {
+    if (!isDecoratingToday) scheduleDecorateToday();
+  });
+
+  function decorateTodayClean() {
+    const panel = document.getElementById('panel-today');
+    if (!panel || isDecoratingToday) return;
+
+    isDecoratingToday = true;
+    todayObs.disconnect();
+
+    try {
+      const tk = todayDateKey();
+      const ci = (state.checkins && state.checkins[tk]) || null;
+      const isLight = Boolean(ci && ci.status === 'light');
+      const lightNote = ci && (ci.lightNote || ci.note) ? String(ci.lightNote || ci.note) : '';
+
+      // 1) Remove botão "Anilhas" e move "Tela normal" para Ajustes
+      Array.from(panel.querySelectorAll('button')).forEach((btn) => {
+        if (btn.closest('#caLightBox')) return;
+        const txt = (btn.textContent || '').trim();
+        if (/anilhas/i.test(txt) || /tela\s*(normal|ativa|ligada|acesa)/i.test(txt)) {
+          btn.classList.add('ca-hidden-by-clean');
+          const row = btn.parentElement;
+          if (row && row !== panel) {
+            const visibleBtns = Array.from(row.querySelectorAll('button')).filter((b) => !b.classList.contains('ca-hidden-by-clean'));
+            if (visibleBtns.length === 0 && row.children.length <= 3) {
+              row.classList.add('ca-hidden-by-clean');
+            }
+          }
+        }
+      });
+
+      // 2) Remove a faixa superior de 7 dias (< SEG 14 ... DOM 20 >) — mantém "Próximos treinos (2 semanas)" intacto
+      Array.from(panel.querySelectorAll('div, section')).forEach((el) => {
+        if (el.closest('.hoje-cal-grid') || el.querySelector('.hoje-cal-grid')) return;
+        const fullTxt = el.textContent || '';
+        if (/pr[oó]ximos treinos|extras do dia|come[cç]ar treino/i.test(fullTxt)) return;
+        const hasWeekdays = /\bSEG\b/.test(fullTxt) && /\bTER\b/.test(fullTxt) && /\bDOM\b/.test(fullTxt);
+        const hasArrows = fullTxt.includes('<') || fullTxt.includes('>') || fullTxt.includes('‹') || fullTxt.includes('›');
+        if (hasWeekdays && hasArrows && el.offsetHeight > 0 && el.offsetHeight < 130) {
+          el.classList.add('ca-hidden-by-clean');
+        }
+      });
+
+      // 3) Oculta o seletor "Dia: [ D ]" (deixando só um link discreto "Trocar" se quiser abrir)
+      Array.from(panel.querySelectorAll('select')).forEach((sel) => {
+        const row = sel.parentElement;
+        if (!row || row === panel) return;
+        const rowTxt = (row.textContent || '').trim();
+        if (/^dia\s*:/i.test(rowTxt) || sel.options.length <= 10) {
+          if (!showDaySelectorManual) {
+            row.classList.add('ca-hidden-by-clean');
+          } else {
+            row.classList.remove('ca-hidden-by-clean');
+          }
+        }
+      });
+
+      // 4) Remove "Treino feito" e "Não fui" e coloca APENAS "Mais leve" acima de "Começar treino"
+      const startBtn = findStartWorkoutBtn(panel);
+      if (startBtn && startBtn.parentNode) {
+        const heroCard = startBtn.closest('.card') || startBtn.parentElement;
+        if (heroCard) {
+          // Esconde os botões antigos de check-in (Treino feito / Mais leve / Não fui)
+          Array.from(heroCard.querySelectorAll('button')).forEach((b) => {
+            if (b === startBtn || b.closest('#caLightBox') || b.classList.contains('ca-swap-day-link')) return;
+            const t = (b.textContent || '').trim();
+            if (/treino feito|mais leve|n[aã]o fui|dia leve/i.test(t)) {
+              b.classList.add('ca-hidden-by-clean');
+              const grp = b.parentElement;
+              if (grp && grp !== heroCard && grp.classList.contains('hoje-checkin-group')) {
+                grp.classList.add('ca-hidden-by-clean');
+              }
+            }
+          });
+
+          // Insere o botão limpo "Mais leve" + campo de texto logo acima de "Começar treino"
+          let lightBox = document.getElementById('caLightBox');
+          if (!lightBox) {
+            lightBox = document.createElement('div');
+            lightBox.id = 'caLightBox';
+            lightBox.className = 'ca-light-box';
+            startBtn.parentNode.insertBefore(lightBox, startBtn);
+          } else if (lightBox.nextSibling !== startBtn) {
+            startBtn.parentNode.insertBefore(lightBox, startBtn);
+          }
+
+          lightBox.innerHTML = `
+            <button type="button" class="btn ca-light-trigger ${isLight ? 'is-light' : ''}" onclick="CONQUISTAS.toggleLightDrawer()">
+              ${isLight ? '🌿 Dia mais leve salvo (editar)' : '🌿 Mais leve'}
+            </button>
+            ${isLight && lightNote && !lightBoxOpen
+              ? `<div class="ca-light-saved-note">📝 ${escapeHtml(lightNote)}</div>`
+              : ''
+            }
+            ${lightBoxOpen
+              ? `<div class="ca-light-drawer">
+                  <label for="caLightNoteInput">O que você fez hoje no dia mais leve?</label>
+                  <input type="text" id="caLightNoteInput" class="input" value="${escapeHtml(lightNote)}" placeholder="Ex.: Caminhada na esteira, alongamento, carga leve..." maxlength="140" onkeydown="if(event.key==='Enter') CONQUISTAS.saveLightWorkout()">
+                  <div class="btn-row" style="gap:6px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-sm btn-primary" onclick="CONQUISTAS.saveLightWorkout()">Salvar dia leve</button>
+                    ${isLight ? `<button type="button" class="btn btn-sm btn-ghost" style="color:var(--danger);" onclick="CONQUISTAS.clearLightWorkout()">Desmarcar</button>` : ''}
+                    <button type="button" class="btn btn-sm btn-ghost" onclick="CONQUISTAS.closeLightDrawer()">Cancelar</button>
+                  </div>
+                </div>`
+              : ''
+            }
+          `;
+        }
+      }
+
+      // 5) Esconde a lista de exercícios ("Supino reto com barra" etc.) da tela inicial de Treinar
+      //    (ela continua aparecendo normalmente quando toca em "Começar treino")
+      const focusOverlayOpen = Boolean(document.querySelector('[id*="focus" i].open, [class*="focus-modal" i].open, [class*="focus-overlay" i].open'));
+      if (!focusOverlayOpen) {
+        const exRows = Array.from(panel.querySelectorAll('.hoje-ex-row'));
+        if (exRows.length > 0) {
+          const listContainer = exRows[0].parentElement;
+          if (listContainer && listContainer !== panel) {
+            listContainer.classList.add('ca-hidden-by-clean');
+            // Se o card pai só continha a lista de exercícios e um cabeçalho, esconde o card vazio também
+            const cardWrap = listContainer.closest('.card');
+            if (cardWrap && !cardWrap.contains(startBtn) && !/extras do dia|pr[oó]ximos treinos/i.test(cardWrap.textContent || '')) {
+              cardWrap.classList.add('ca-hidden-by-clean');
+            }
+          } else {
+            exRows.forEach((r) => r.classList.add('ca-hidden-by-clean'));
+          }
+        }
+      }
+
+      // 6) "Como foi hoje?": se já salvou hoje, desaparece da tela Treinar!
+      const moodBox = findMoodSection(panel);
+      if (moodBox) {
+        const savedToday = getDayLog(tk);
+        if (savedToday) {
+          moodBox.classList.add('ca-hidden-by-clean');
+        } else {
+          moodBox.classList.remove('ca-hidden-by-clean');
+          if (!moodBox.dataset.caMoodHooked) {
+            moodBox.dataset.caMoodHooked = '1';
+            moodBox.addEventListener('click', (ev) => {
+              const btn = ev.target.closest('button');
+              if (!btn) return;
+              const bTxt = (btn.textContent || '').trim();
+              if (/salvar|registrar|confirmar/i.test(bTxt)) {
+                // Captura emoção selecionada + nota antes que o script original limpe o campo
+                let pickedEmoji = '🙂';
+                let pickedLabel = 'Registro';
+                Array.from(moodBox.querySelectorAll('button')).forEach((mb) => {
+                  if (mb === btn) return;
+                  const mt = (mb.textContent || '').trim();
+                  const isSel = mb.classList.contains('active') || mb.classList.contains('selected') || mb.getAttribute('aria-pressed') === 'true';
+                  if (isSel) {
+                    const preset = MOOD_PRESETS.find((p) => normTxt(mt).includes(normTxt(p.label)));
+                    if (preset) {
+                      pickedEmoji = preset.emoji;
+                      pickedLabel = preset.label;
+                    } else if (mt) {
+                      pickedLabel = mt;
+                    }
+                  }
+                });
+                // Também verifica se o cabeçalho à direita tem o nome da emoção (ex.: "Desconforto")
+                const headerPreset = MOOD_PRESETS.find((p) =>
+                  Array.from(moodBox.querySelectorAll('span,div,strong')).some((el) => normTxt(el.textContent || '') === normTxt(p.label))
+                );
+                if (headerPreset && pickedLabel === 'Registro') {
+                  pickedEmoji = headerPreset.emoji;
+                  pickedLabel = headerPreset.label;
+                }
+
+                const noteEl = moodBox.querySelector('input[type="text"], input:not([type]), textarea');
+                const noteTxt = noteEl ? noteEl.value.trim() : '';
+
+                saveDayLog(todayDateKey(), { emoji: pickedEmoji, label: pickedLabel, note: noteTxt });
+                setTimeout(() => {
+                  moodBox.classList.add('ca-hidden-by-clean');
+                  showToast('Salvo! Veja no calendário da aba Evolução 📅');
+                }, 40);
+              }
+            }, true);
+          }
+        }
+      }
+    } finally {
+      isDecoratingToday = false;
+      todayObs.observe(panel, { childList: true, subtree: true });
+    }
   }
 
   // ---------- ABA CONQUISTAS & VALES ----------
@@ -1497,66 +1916,156 @@
     `;
   }
 
-  function renderCreatedValeModal() {
-    if (!createdValeModalId) { createdValeBackdrop.classList.remove('open'); return; }
-    const v = state.rewards.vales.find((x) => x.id === createdValeModalId);
-    if (!v) { createdValeModalId = null; createdValeBackdrop.classList.remove('open'); return; }
+  // ---------- MODAL DE DETALHE DO DIA NO CALENDÁRIO DE EVOLUÇÃO ----------
+  function renderDayDetailModal() {
+    if (!dayDetailDate) { dayDetailBackdrop.classList.remove('open'); return; }
+    const log = getDayLog(dayDetailDate);
+    const ci = (state.checkins && state.checkins[dayDetailDate]) || null;
 
-    const msg = buildValeCreatedMsg(v);
-    createdValeBackdrop.classList.add('open');
-    createdValeBackdrop.innerHTML = `
-      <div class="ca-modal" role="dialog" aria-modal="true">
-        <div style="font-size:2.2rem;line-height:1;">✨🎁</div>
-        <h3 style="font-family:var(--font-display);font-size:1.18rem;font-weight:700;color:var(--text);">Vale criado!</h3>
-        <p style="font-size:0.82rem;color:var(--text-muted);">Quer mandar a mensagem no WhatsApp pra ficar combinadinho? É só escolher o destinatário lá.</p>
-        <div class="ca-msg-preview">${escapeHtml(msg)}</div>
-        <div style="display:flex;flex-direction:column;gap:8px;">
-          <button type="button" class="btn ca-btn-wa" onclick="CONQUISTAS.shareValeCreated('${v.id}'); CONQUISTAS.closeCreatedValeModal();">📲 Enviar no WhatsApp</button>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="CONQUISTAS.closeCreatedValeModal()">Agora não</button>
-        </div>
-      </div>
-    `;
-  }
+    const statusBadge = ci
+      ? (ci.status === 'done'
+          ? '<span class="tag" style="background:var(--success-soft);color:var(--success);">✓ Treino feito</span>'
+          : ci.status === 'light'
+            ? '<span class="tag" style="background:var(--success-soft);color:var(--success);">🌿 Dia mais leve</span>'
+            : ci.status === 'missed'
+              ? '<span class="tag">Ausência / Reajustado</span>'
+              : '')
+      : '';
 
-  function renderHistoryModal() {
-    if (!historyModalOpen) { historyBackdrop.classList.remove('open'); return; }
-    ensureRewardsState();
-    const list = state.rewards.vales
-      .filter((v) => Boolean(v.redeemedAt))
-      .sort((a, b) => (b.redeemedAt || 0) - (a.redeemedAt || 0));
+    const curEmoji = log ? log.emoji : '😄';
+    const curNote = log && log.note ? log.note : (ci && (ci.lightNote || ci.note) ? String(ci.lightNote || ci.note) : '');
 
-    historyBackdrop.classList.add('open');
-    historyBackdrop.innerHTML = `
+    dayDetailBackdrop.classList.add('open');
+    dayDetailBackdrop.innerHTML = `
       <div class="ca-modal" role="dialog" aria-modal="true">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;">
           <div>
-            <h3 style="font-family:var(--font-display);font-size:1.12rem;font-weight:700;">📜 Histórico de vales</h3>
-            <p style="font-size:0.78rem;color:var(--text-muted);">${list.length} resgatado${list.length === 1 ? '' : 's'}</p>
+            <h3 style="font-family:var(--font-display);font-size:1.08rem;font-weight:700;text-transform:capitalize;">${escapeHtml(formatDateBR(dayDetailDate))}</h3>
+            <div style="margin-top:4px;">${statusBadge}</div>
           </div>
-          <button type="button" class="icon-btn" style="font-size:1.35rem;" onclick="CONQUISTAS.closeHistoryModal()">&times;</button>
+          <button type="button" class="icon-btn" style="font-size:1.35rem;" onclick="CONQUISTAS.closeDayDetail()">&times;</button>
         </div>
-        ${list.length
-          ? `<div class="ca-hist-list">${list.map((v) => `
-              <div class="ca-hist-item">
-                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-                  <strong style="font-size:0.9rem;color:var(--text);">🎁 ${escapeHtml(v.reward)}</strong>
-                  <span class="tag" style="font-size:0.68rem;">${new Date(v.redeemedAt).toLocaleDateString('pt-BR')}</span>
-                </div>
-                <div style="font-size:0.76rem;color:var(--text-secondary);">Meta: ${escapeHtml(v.title)} · ${METRIC_LABELS[v.metric] || v.metric} (${v.target})</div>
-                <div class="btn-row" style="gap:6px;margin-top:2px;">
-                  <button type="button" class="btn btn-sm ca-btn-wa" onclick="CONQUISTAS.shareValeProof('${v.id}')">📲 Reenviar</button>
-                  <button type="button" class="btn btn-sm" onclick="CONQUISTAS.unredeemVale('${v.id}')">Restaurar</button>
-                </div>
-              </div>
-            `).join('')}</div>`
-          : `<p class="ca-set-desc" style="padding:18px 0;">Nenhum vale resgatado ainda. Quando você resgatar um prêmio, ele aparece aqui!</p>`
+
+        ${log
+          ? `<div style="background:var(--accent-soft);border:1px solid var(--accent-border, var(--accent));border-radius:14px;padding:12px;text-align:left;">
+              <div style="font-size:1rem;font-weight:700;color:var(--accent);">${escapeHtml(log.emoji)} ${escapeHtml(log.label)}</div>
+              <p style="font-size:0.86rem;color:var(--text);margin-top:6px;line-height:1.45;white-space:pre-wrap;">${log.note ? escapeHtml(log.note) : '<em>Sem texto adicional neste dia.</em>'}</p>
+            </div>`
+          : curNote
+            ? `<div style="background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:12px;text-align:left;">
+                <p style="font-size:0.86rem;color:var(--text);line-height:1.45;">${escapeHtml(curNote)}</p>
+              </div>`
+            : `<p class="ca-set-desc" style="text-align:left;">Nenhuma anotação de humor registrada neste dia.</p>`
         }
-        <button type="button" class="btn btn-sm" onclick="CONQUISTAS.closeHistoryModal()">Fechar</button>
+
+        <div style="text-align:left;display:flex;flex-direction:column;gap:8px;padding-top:4px;border-top:1px solid var(--border);">
+          <span style="font-size:0.76rem;font-weight:700;color:var(--text-muted);">Registrar ou editar como foi esse dia:</span>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
+            ${MOOD_PRESETS.map((m) => `
+              <button type="button" class="btn btn-sm ${curEmoji === m.emoji ? 'btn-primary' : ''}" style="flex-direction:column;padding:6px 4px;min-height:52px;font-size:0.72rem;" onclick="CONQUISTAS.selectDayModalMood('${m.emoji}','${m.label}')">
+                <span style="font-size:1.2rem;">${m.emoji}</span>
+                <span>${m.label}</span>
+              </button>
+            `).join('')}
+          </div>
+          <input type="hidden" id="caDayModalEmoji" value="${escapeHtml(curEmoji)}">
+          <input type="hidden" id="caDayModalLabel" value="${escapeHtml(log ? log.label : 'Ótimo')}">
+          <textarea id="caDayModalNote" class="input" rows="2" placeholder="Escreva o que aconteceu ou como você se sentiu...">${escapeHtml(curNote)}</textarea>
+          <button type="button" class="btn btn-sm btn-primary" onclick="CONQUISTAS.saveDayDetailLog()">Salvar anotação</button>
+        </div>
       </div>
     `;
   }
 
-  // ---------- FILTRO DA ABA EVOLUÇÃO (100% LARGURA) ----------
+  // ---------- EVOLUÇÃO: FILTRO + EMOJIS NO CALENDÁRIO DE RESUMO MENSAL ----------
+  const PT_MONTHS = {
+    janeiro: 1, jan: 1,
+    fevereiro: 2, fev: 2,
+    marco: 3, mar: 3,
+    abril: 4, abr: 4,
+    maio: 5, mai: 5,
+    junho: 6, jun: 6,
+    julho: 7, jul: 7,
+    agosto: 8, ago: 8,
+    setembro: 9, set: 9,
+    outubro: 10, out: 10,
+    novembro: 11, nov: 11,
+    dezembro: 12, dez: 12
+  };
+
+  function resolveMonthCardYearMonth(card) {
+    const headerEl = card.querySelector('h3, h4, strong, .tp-mtitle, .tp-month-head, div');
+    const txt = normTxt(headerEl ? headerEl.textContent : card.textContent.slice(0, 60));
+    let foundMonth = null;
+    for (const [name, num] of Object.entries(PT_MONTHS)) {
+      if (new RegExp(`\\b${name}\\b`).test(txt)) {
+        foundMonth = num;
+        break;
+      }
+    }
+    if (!foundMonth) return null;
+    const ym = /\b(20\d{2})\b/.exec(txt);
+    const now = new Date();
+    let year = ym ? Number(ym[1]) : now.getFullYear();
+    if (!ym && foundMonth > now.getMonth() + 2) {
+      year -= 1;
+    }
+    return { year, month: foundMonth };
+  }
+
+  function decorateProgressCalendarEmojis() {
+    const panel = document.getElementById('panel-progress');
+    if (!panel) return;
+
+    const cards = Array.from(panel.querySelectorAll('.tp-month-card'));
+    cards.forEach((card) => {
+      const ym = resolveMonthCardYearMonth(card);
+      const cells = Array.from(card.querySelectorAll('.tp-mcell'));
+      cells.forEach((cell) => {
+        let dk = cell.dataset.date || cell.dataset.key || cell.getAttribute('data-day') || '';
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dk) && ym) {
+          const clone = cell.cloneNode(true);
+          clone.querySelectorAll('.ca-cal-emoji').forEach((e) => e.remove());
+          const mDay = /^\s*(\d{1,2})\b/.exec(clone.textContent || '');
+          if (mDay) {
+            const dayNum = Number(mDay[1]);
+            if (dayNum >= 1 && dayNum <= 31) {
+              dk = `${ym.year}-${String(ym.month).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+            }
+          }
+        }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dk)) return;
+
+        cell.dataset.caDate = dk;
+        const log = getDayLog(dk);
+        const ci = state.checkins && state.checkins[dk];
+
+        let badge = cell.querySelector('.ca-cal-emoji');
+        if (log && log.emoji) {
+          cell.classList.add('ca-has-log');
+          if (!badge) {
+            badge = document.createElement('span');
+            badge.className = 'ca-cal-emoji';
+            cell.appendChild(badge);
+          }
+          if (badge.textContent !== log.emoji) badge.textContent = log.emoji;
+          cell.title = `${log.emoji} ${log.label}${log.note ? ': ' + log.note : ''}`;
+        } else {
+          if (badge) badge.remove();
+          cell.classList.toggle('ca-has-log', Boolean(ci));
+        }
+
+        if (!cell.dataset.caClickBound) {
+          cell.dataset.caClickBound = '1';
+          cell.addEventListener('click', () => {
+            const targetDate = cell.dataset.caDate;
+            if (targetDate) window.CONQUISTAS.openDayDetail(targetDate);
+          });
+        }
+      });
+    });
+  }
+
   function findProgressSelect() {
     const panel = document.getElementById('panel-progress');
     if (!panel) return null;
@@ -1663,74 +2172,75 @@
     const leftover = document.getElementById('caAchievementsMount');
     if (leftover) leftover.remove();
 
-    const sel = findProgressSelect();
-    if (!sel) return;
-
     isEnhancingProgress = true;
     try {
-      snapshotProgressOptions(sel);
-      if (!progAllOptions.length) return;
+      const sel = findProgressSelect();
+      if (sel) {
+        snapshotProgressOptions(sel);
+        if (progAllOptions.length) {
+          const selField = (sel.parentElement && sel.parentElement !== panel && sel.parentElement.querySelectorAll('select').length === 1 && sel.parentElement.children.length <= 2)
+            ? sel.parentElement
+            : sel;
+          if (selField !== sel) selField.classList.add('ca-prog-sel-wrap');
 
-      // Garante que o container pai empilhe em 100% largura (nunca espremido ao lado do select)
-      const selField = (sel.parentElement && sel.parentElement !== panel && sel.parentElement.querySelectorAll('select').length === 1 && sel.parentElement.children.length <= 2)
-        ? sel.parentElement
-        : sel;
-      if (selField !== sel) selField.classList.add('ca-prog-sel-wrap');
+          const outerContainer = selField.parentElement;
+          if (outerContainer && outerContainer !== panel) {
+            outerContainer.classList.add('ca-prog-stack');
+          }
 
-      const outerContainer = selField.parentElement;
-      if (outerContainer && outerContainer !== panel) {
-        outerContainer.classList.add('ca-prog-stack');
-      }
+          const cats = Array.from(new Set(progAllOptions.map((o) => o.category))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+          const withHistList = progAllOptions.filter((o) => {
+            const ex = EXERCISE_MAP.get(o.value);
+            return Boolean(ex && getHistory(ex.id).length > 0);
+          });
 
-      const cats = Array.from(new Set(progAllOptions.map((o) => o.category))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-      const withHistList = progAllOptions.filter((o) => {
-        const ex = EXERCISE_MAP.get(o.value);
-        return Boolean(ex && getHistory(ex.id).length > 0);
-      });
-
-      let box = document.getElementById('caProgFilterBox');
-      if (!box) {
-        box = document.createElement('div');
-        box.id = 'caProgFilterBox';
-        box.className = 'ca-prog-filter';
-        box.innerHTML = `
-          <input type="text" id="caProgSearch" class="input" value="${escapeHtml(progFilter.query)}" placeholder="🔎 Buscar exercício por nome ou grupo..." oninput="CONQUISTAS.setProgQuery(this.value)">
-          <div class="ca-chip-row-scroll" id="caProgChips"></div>
-          <div id="caProgQuickWrap"></div>
-          <div class="ca-prog-meta">
-            <span id="caProgCount"></span>
-            <button type="button" id="caProgClear" class="ca-prog-clear" style="display:none;" onclick="CONQUISTAS.clearProgFilter()">Limpar filtro</button>
-          </div>
-        `;
-        if (selField.parentNode) selField.parentNode.insertBefore(box, selField);
-      }
-
-      const chipsEl = box.querySelector('#caProgChips');
-      if (chipsEl) {
-        chipsEl.innerHTML = `
-          <button type="button" class="chip ${progFilter.onlyWithHistory ? 'active' : ''}" data-prog-hist="1" onclick="CONQUISTAS.toggleProgOnlyHistory()">📈 Com carga (${withHistList.length})</button>
-          <button type="button" class="chip ${!progFilter.category ? 'active' : ''}" data-prog-cat="" onclick="CONQUISTAS.setProgCat('')">Todos</button>
-          ${cats.map((c) => `<button type="button" class="chip ${progFilter.category === c ? 'active' : ''}" data-prog-cat="${escapeHtml(c)}" onclick="CONQUISTAS.setProgCat('${escapeHtml(c.replace(/'/g, "\\'"))}')">${escapeHtml(c)}</button>`).join('')}
-        `;
-      }
-
-      const quickWrap = box.querySelector('#caProgQuickWrap');
-      if (quickWrap) {
-        if (withHistList.length > 0) {
-          quickWrap.innerHTML = `
-            <div class="ca-prog-quick">
-              <span class="ca-prog-quick-lbl">Atalho rápido (já têm carga):</span>
-              <div class="ca-chip-row-scroll">
-                ${withHistList.slice(0, 15).map((o) => `<button type="button" class="chip ${sel.value === o.value ? 'active' : ''}" onclick="CONQUISTAS.pickProgExercise('${o.value}')">${escapeHtml(o.text)}</button>`).join('')}
+          let box = document.getElementById('caProgFilterBox');
+          if (!box) {
+            box = document.createElement('div');
+            box.id = 'caProgFilterBox';
+            box.className = 'ca-prog-filter';
+            box.innerHTML = `
+              <input type="text" id="caProgSearch" class="input" value="${escapeHtml(progFilter.query)}" placeholder="🔎 Buscar exercício por nome ou grupo..." oninput="CONQUISTAS.setProgQuery(this.value)">
+              <div class="ca-chip-row-scroll" id="caProgChips"></div>
+              <div id="caProgQuickWrap"></div>
+              <div class="ca-prog-meta">
+                <span id="caProgCount"></span>
+                <button type="button" id="caProgClear" class="ca-prog-clear" style="display:none;" onclick="CONQUISTAS.clearProgFilter()">Limpar filtro</button>
               </div>
-            </div>
-          `;
-        } else {
-          quickWrap.innerHTML = '';
+            `;
+            if (selField.parentNode) selField.parentNode.insertBefore(box, selField);
+          }
+
+          const chipsEl = box.querySelector('#caProgChips');
+          if (chipsEl) {
+            chipsEl.innerHTML = `
+              <button type="button" class="chip ${progFilter.onlyWithHistory ? 'active' : ''}" data-prog-hist="1" onclick="CONQUISTAS.toggleProgOnlyHistory()">📈 Com carga (${withHistList.length})</button>
+              <button type="button" class="chip ${!progFilter.category ? 'active' : ''}" data-prog-cat="" onclick="CONQUISTAS.setProgCat('')">Todos</button>
+              ${cats.map((c) => `<button type="button" class="chip ${progFilter.category === c ? 'active' : ''}" data-prog-cat="${escapeHtml(c)}" onclick="CONQUISTAS.setProgCat('${escapeHtml(c.replace(/'/g, "\\'"))}')">${escapeHtml(c)}</button>`).join('')}
+            `;
+          }
+
+          const quickWrap = box.querySelector('#caProgQuickWrap');
+          if (quickWrap) {
+            if (withHistList.length > 0) {
+              quickWrap.innerHTML = `
+                <div class="ca-prog-quick">
+                  <span class="ca-prog-quick-lbl">Atalho rápido (já têm carga):</span>
+                  <div class="ca-chip-row-scroll">
+                    ${withHistList.slice(0, 15).map((o) => `<button type="button" class="chip ${sel.value === o.value ? 'active' : ''}" onclick="CONQUISTAS.pickProgExercise('${o.value}')">${escapeHtml(o.text)}</button>`).join('')}
+                  </div>
+                </div>
+              `;
+            } else {
+              quickWrap.innerHTML = '';
+            }
+          }
+
+          applyProgressSelectFilter(sel, false);
         }
       }
 
-      applyProgressSelectFilter(sel, false);
+      decorateProgressCalendarEmojis();
     } finally {
       isEnhancingProgress = false;
     }
@@ -1819,7 +2329,6 @@
       const selList = findBuilderSelectedList(panel);
       const catEl = findBuilderCatalog(panel, selList);
 
-      // 1) Diferencia bem cada exercício dentro de "Selecionados"
       let selCount = 0;
       if (selList) {
         selList.classList.add('ca-sel-list');
@@ -1835,7 +2344,6 @@
         });
       }
 
-      // 2) Organiza catálogo de exercícios em gavetas retráteis (Accordion por grupo muscular)
       if (catEl) {
         const parentCard = catEl.parentElement;
         let hasSearch = false;
@@ -1858,7 +2366,6 @@
 
         const isFiltered = hasSearch || (activeChipTxt && activeChipTxt !== 'todos');
 
-        // Agrupa os filhos diretos do catálogo em { headerEl, groupKey, rows }
         const sections = [];
         let curSec = null;
         Array.from(catEl.children).forEach((ch) => {
@@ -1926,7 +2433,6 @@
         });
       }
 
-      // 3) Barra fixa no topo do editor para navegar rápido
       let jump = document.getElementById('caBuilderJump');
       if (!jump) {
         jump = document.createElement('div');
@@ -2002,16 +2508,11 @@
 
   async function copyBackup() {
     const text = buildExportText(true);
-    try {
-      await navigator.clipboard.writeText(text);
-      markBackupDone();
-      showToast('Backup copiado!');
-    } catch {
-      openIOModal('export');
-    }
+    await copyMessageText(text);
+    markBackupDone();
   }
 
- async function shareBackup() {
+  async function shareBackup() {
     const text = buildExportText(true);
     if (navigator.share) {
       try {
@@ -2046,7 +2547,7 @@
     ensureRewardsState();
     if (window.TREINO_EXTRAS) window.TREINO_EXTRAS.ensureExtrasState();
 
-    const cfg = state.extrasConfig || { showDailyExtras: true, playlistUrl: '', playlistLabel: 'Minha playlist' };
+    const cfg = state.extrasConfig || { showDailyExtras: true, playlistUrl: '', playlistLabel: 'Minha playlist', keepScreenOn: false };
     const extraItems = Array.isArray(state.dailyExtraItems) ? state.dailyExtraItems : [];
     const lastBk = state.rewards.lastBackupAt
       ? `Último backup: ${new Date(state.rewards.lastBackupAt).toLocaleDateString('pt-BR')}`
@@ -2058,7 +2559,7 @@
       <div class="section-head">
         <div>
           <h2>Ajustes & Guia</h2>
-          <p>Temas, playlist, extras diários, vales e backup em um lugar só.</p>
+          <p>Temas, tela acesa, playlist, extras diários, vales e backup.</p>
         </div>
       </div>
 
@@ -2071,7 +2572,7 @@
           <div class="ca-guide-grid">
             <div class="ca-guide-step"><strong>1. Montar</strong><span>Abra os grupos musculares em <em>Treinos</em> e monte a <em>Semana</em>.</span></div>
             <div class="ca-guide-step"><strong>2. Treinar</strong><span>Toque em <em>Começar treino</em> pra fazer 1 exercício por vez.</span></div>
-            <div class="ca-guide-step"><strong>3. Evolução</strong><span>Filtre por grupo ou exercícios com carga para ver o gráfico.</span></div>
+            <div class="ca-guide-step"><strong>3. Evolução</strong><span>Veja gráficos de carga e clique nos emojis do calendário mensal.</span></div>
             <div class="ca-guide-step"><strong>4. Conquistas</strong><span>Acompanhe medalhas, vales (com foto!) e histórico.</span></div>
           </div>
         </div>
@@ -2087,8 +2588,21 @@
         </div>
 
         <div class="card ca-set-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div>
+              <h3>📱 Tela acesa no treino</h3>
+              <p class="ca-set-desc">Evita que a tela do celular apague enquanto você descansa entre as séries.</p>
+            </div>
+            <label style="display:inline-flex;align-items:center;gap:7px;font-size:0.84rem;font-weight:700;cursor:pointer;">
+              <input type="checkbox" ${isKeepScreenOn() ? 'checked' : ''} onchange="CONQUISTAS.toggleKeepScreenOn(this.checked)">
+              <span>${isKeepScreenOn() ? 'Ligada' : 'Normal'}</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="card ca-set-card">
           <h3>🎵 Atalho da playlist</h3>
-          <p class="ca-set-desc">Cole o link do Spotify ou YouTube Music. Vai aparecer um botão direto dentro da aba <strong>Treinar</strong> para abrir sua música com 1 toque enquanto descansa.</p>
+          <p class="ca-set-desc">Cole o link do Spotify ou YouTube Music para abrir sua música rápido enquanto treina.</p>
           <div class="ca-form-grid">
             <input type="text" id="caPlLabel" class="input" value="${escapeHtml(cfg.playlistLabel || '')}" placeholder="Nome (ex.: Treino)" maxlength="32">
             <input type="url" id="caPlUrl" class="input" value="${escapeHtml(cfg.playlistUrl || '')}" placeholder="https://open.spotify.com/...">
@@ -2139,7 +2653,7 @@
                     <div style="font-size:0.73rem;color:var(--text-muted);">${METRIC_LABELS[v.metric] || v.metric}: meta ${v.target}${v.redeemedAt ? ' · Resgatado (no histórico)' : ''}</div>
                   </div>
                   <div class="btn-row" style="gap:5px;">
-                   <a class="btn btn-sm ca-btn-wa" style="text-decoration:none;" href="${escapeHtml(getWhatsAppHref(buildValeCreatedMsg(v)))}" ${isMobileDevice() ? '' : 'target="_blank" rel="noopener"'}>📲 WhatsApp</a>
+                    <a class="btn btn-sm ca-btn-wa" style="text-decoration:none;" href="${escapeHtml(getWhatsAppHref(buildValeCreatedMsg(v)))}" ${isMobileDevice() ? '' : 'target="_blank" rel="noopener"'}>📲 WhatsApp</a>
                     <button type="button" class="btn btn-sm btn-ghost" style="color:var(--danger);" onclick="CONQUISTAS.deleteVale('${v.id}')">Excluir</button>
                   </div>
                 </div>
@@ -2200,22 +2714,22 @@
     {
       icon: '🗂️',
       title: '1. Monte sua rotina',
-      text: 'Na aba Montar, toque nos grupos musculares (Peito, Costas, Pernas...) para abrir e escolher exercícios sem rolagem infinita, e monte os dias em Semana.'
+      text: 'Na aba Montar, toque nos grupos musculares (Peito, Costas, Pernas...) para abrir e escolher exercícios, e organize os dias em Semana.'
     },
     {
       icon: '🏋️',
       title: '2. Na academia, use Treinar',
-      text: 'Use a faixa de dias no topo, toque em Começar treino (1 exercício por vez), ajuste a carga nos botões − / + e troque se o aparelho estiver ocupado.'
+      text: 'Toque em Começar treino pra fazer 1 exercício por vez, ou use Mais leve para anotar um treino reduzido. Se faltar um dia, o treino reajusta sozinho!'
     },
     {
       icon: '📈',
-      title: '3. Evolução com filtro',
-      text: 'Na aba Evolução, busque por nome, filtre por grupo muscular ou toque direto nos exercícios que já têm carga registrada.'
+      title: '3. Evolução & Emoções',
+      text: 'Na aba Evolução, filtre seus exercícios ou toque nos emojis do calendário mensal para reler como foi cada dia.'
     },
     {
       icon: '🏆',
       title: '4. Conquistas & Vales',
-      text: `Acompanhe o progresso das medalhas e resgate vales na aba Conquistas (regra oficial: ${PHOTO_RULE}). Resgatados vão direto para o Histórico!`
+      text: `Acompanhe mais de 60 conquistas e resgate vales na aba Conquistas (regra oficial: ${PHOTO_RULE}). Resgatados vão para o Histórico!`
     }
   ];
 
@@ -2258,8 +2772,10 @@
       return;
     }
     if (tab === 'workouts' || tab === 'calendar') lastBuildSubTab = tab;
+    if (tab === 'today') autoAdjustMissedDays(false);
     prevSwitchTab(tab);
     updateNavUI(tab);
+    if (tab === 'today') setTimeout(decorateTodayClean, 0);
     if (tab === 'progress') setTimeout(enhanceProgressFilter, 0);
     if (tab === 'builder') {
       builderOpenGroups.clear();
@@ -2267,6 +2783,15 @@
       setTimeout(enhanceBuilder, 0);
     }
   };
+
+  if (typeof window.renderToday === 'function') {
+    const prevRenderToday = window.renderToday;
+    window.renderToday = function () {
+      autoAdjustMissedDays(false);
+      prevRenderToday();
+      setTimeout(decorateTodayClean, 0);
+    };
+  }
 
   const prevRenderProgress = window.renderProgress;
   window.renderProgress = function () {
@@ -2284,6 +2809,10 @@
     ];
     state.rewards.vales.forEach((v) => {
       lines.push(`VALE | ${cleanPipe(v.id)} | ${cleanPipe(v.title)} | ${cleanPipe(v.reward)} | ${cleanPipe(v.metric)} | ${v.target} | ${v.redeemedAt || ''}`);
+    });
+    Object.entries(state.rewards.dayLogs || {}).forEach(([dk, lg]) => {
+      if (!lg) return;
+      lines.push(`DAYLOG | ${cleanPipe(dk)} | ${cleanPipe(lg.emoji)} | ${cleanPipe(lg.label)} | ${cleanPipe(lg.note)}`);
     });
     text += `\n\n[VALES]\n${lines.join('\n')}\n`;
     return text;
@@ -2341,6 +2870,16 @@
             redeemedAt: p[6] ? Number(p[6]) || null : null
           });
         }
+      } else if (/^DAYLOG\s*\|/i.test(line)) {
+        const p = line.split('|').map((s) => s.trim());
+        if (p.length >= 4 && /^\d{4}-\d{2}-\d{2}$/.test(p[1])) {
+          state.rewards.dayLogs[p[1]] = {
+            emoji: p[2] || '🙂',
+            label: p[3] || 'Registro',
+            note: p[4] || '',
+            savedAt: Date.now()
+          };
+        }
       }
     });
     if (importedVales.length) {
@@ -2374,6 +2913,98 @@
     copyBackup,
     shareBackup,
     openBuild() { switchTab(lastBuildSubTab); },
+
+    // Dia mais leve na tela Treinar
+    toggleLightDrawer() {
+      lightBoxOpen = !lightBoxOpen;
+      decorateTodayClean();
+      if (lightBoxOpen) {
+        setTimeout(() => document.getElementById('caLightNoteInput')?.focus(), 40);
+      }
+    },
+    closeLightDrawer() {
+      lightBoxOpen = false;
+      decorateTodayClean();
+    },
+    saveLightWorkout() {
+      const tk = todayDateKey();
+      const inp = document.getElementById('caLightNoteInput');
+      const note = inp ? inp.value.trim() : '';
+      manualBypassDate = tk;
+      if (typeof setCheckin === 'function') {
+        setCheckin(tk, 'light');
+      } else {
+        if (!state.checkins) state.checkins = {};
+        state.checkins[tk] = { status: 'light' };
+      }
+      if (!state.checkins[tk]) state.checkins[tk] = { status: 'light' };
+      state.checkins[tk].status = 'light';
+      state.checkins[tk].lightNote = note;
+      state.checkins[tk].note = note;
+      if (note && !getDayLog(tk)) {
+        saveDayLog(tk, { emoji: '🌿', label: 'Dia mais leve', note });
+      }
+      persist();
+      lightBoxOpen = false;
+      if (typeof renderToday === 'function') renderToday();
+      else decorateTodayClean();
+      checkNewUnlocks();
+      showToast('Dia mais leve registrado! 🌿');
+    },
+    clearLightWorkout() {
+      const tk = todayDateKey();
+      manualBypassDate = tk;
+      if (state.checkins && state.checkins[tk]) {
+        delete state.checkins[tk];
+      }
+      persist();
+      lightBoxOpen = false;
+      if (typeof renderToday === 'function') renderToday();
+      else decorateTodayClean();
+      showToast('Dia leve desmarcado.');
+    },
+
+    // Tela acesa em Ajustes
+    toggleKeepScreenOn(val) {
+      if (!state.extrasConfig) state.extrasConfig = {};
+      state.extrasConfig.keepScreenOn = Boolean(val);
+      persist();
+      syncWakeLockState();
+      renderSettingsPanel();
+      showToast(val ? 'Tela acesa durante o treino ativada!' : 'Tela normal restaurada.');
+    },
+
+    // Calendário de resumo mensal em Evolução (detalhes ao clicar no dia)
+    openDayDetail(dateStr) {
+      dayDetailDate = dateStr;
+      renderDayDetailModal();
+    },
+    closeDayDetail() {
+      dayDetailDate = null;
+      dayDetailBackdrop.classList.remove('open');
+    },
+    selectDayModalMood(emoji, label) {
+      const eInp = document.getElementById('caDayModalEmoji');
+      const lInp = document.getElementById('caDayModalLabel');
+      if (eInp) eInp.value = emoji;
+      if (lInp) lInp.value = label;
+      dayDetailBackdrop.querySelectorAll('button').forEach((b) => {
+        if (b.textContent.includes(label)) b.classList.add('btn-primary');
+        else if (MOOD_PRESETS.some((p) => b.textContent.includes(p.label))) b.classList.remove('btn-primary');
+      });
+    },
+    saveDayDetailLog() {
+      if (!dayDetailDate) return;
+      const emoji = document.getElementById('caDayModalEmoji')?.value || '🙂';
+      const label = document.getElementById('caDayModalLabel')?.value || 'Registro';
+      const note = document.getElementById('caDayModalNote')?.value.trim() || '';
+      saveDayLog(dayDetailDate, { emoji, label, note });
+      decorateProgressCalendarEmojis();
+      if (dayDetailDate === todayDateKey()) decorateTodayClean();
+      window.CONQUISTAS.closeDayDetail();
+      showToast('Anotação do dia salva!');
+    },
+
     snoozeBackup() {
       ensureRewardsState();
       state.rewards.backupSnoozeUntil = Date.now() + 7 * 86400000;
@@ -2391,7 +3022,7 @@
       persist();
       renderSettingsPanel();
       if (window.TREINO_EXTRAS) window.TREINO_EXTRAS.decorateTodayExtras();
-      showToast('Playlist salva! Botão adicionado na aba Treinar.');
+      showToast('Playlist salva!');
     },
     clearPlaylist() {
       state.extrasConfig.playlistUrl = '';
@@ -2466,7 +3097,7 @@
       renderRewardsPanel();
       showToast('Resgatado! Movido para o Histórico de vales.');
     },
-   markRedeemedDelayed(id) {
+    markRedeemedDelayed(id) {
       setTimeout(() => {
         const v = state.rewards.vales.find((x) => x.id === id);
         if (!v || v.redeemedAt) return;
@@ -2610,10 +3241,12 @@
   valeBackdrop.addEventListener('click', (e) => { if (e.target === valeBackdrop) window.CONQUISTAS.closeRedeemModal(); });
   createdValeBackdrop.addEventListener('click', (e) => { if (e.target === createdValeBackdrop) window.CONQUISTAS.closeCreatedValeModal(); });
   historyBackdrop.addEventListener('click', (e) => { if (e.target === historyBackdrop) window.CONQUISTAS.closeHistoryModal(); });
+  dayDetailBackdrop.addEventListener('click', (e) => { if (e.target === dayDetailBackdrop) window.CONQUISTAS.closeDayDetail(); });
   tourBackdrop.addEventListener('click', (e) => { if (e.target === tourBackdrop) window.CONQUISTAS.closeTour(); });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if (historyBackdrop.classList.contains('open')) window.CONQUISTAS.closeHistoryModal();
+    if (dayDetailBackdrop.classList.contains('open')) window.CONQUISTAS.closeDayDetail();
+    else if (historyBackdrop.classList.contains('open')) window.CONQUISTAS.closeHistoryModal();
     else if (createdValeBackdrop.classList.contains('open')) window.CONQUISTAS.closeCreatedValeModal();
     else if (valeBackdrop.classList.contains('open')) window.CONQUISTAS.closeRedeemModal();
     else if (tourBackdrop.classList.contains('open')) window.CONQUISTAS.closeTour();
@@ -2621,7 +3254,15 @@
 
   // ---------- INICIALIZAÇÃO ----------
   ensureRewardsState();
+  if (autoAdjustMissedDays(true) && typeof renderToday === 'function') {
+    renderToday();
+  }
+  syncWakeLockState();
   updateNavUI(typeof activeTab !== 'undefined' ? activeTab : 'today');
+  if (todayPanel) {
+    todayObs.observe(todayPanel, { childList: true, subtree: true });
+    setTimeout(decorateTodayClean, 0);
+  }
   if (typeof activeTab !== 'undefined' && activeTab === 'rewards') renderRewardsPanel();
   if (typeof activeTab !== 'undefined' && activeTab === 'progress') setTimeout(enhanceProgressFilter, 0);
   if (builderPanel) {
