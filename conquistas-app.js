@@ -60,9 +60,63 @@
     return String(str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
   }
 
-  // ---------- WHATSAPP (SEM NÚMERO FIXO) ----------
+  // ---------- WHATSAPP (DIRETO NO APP + COMPARTILHAR + COPIAR) ----------
+  function isMobileDevice() {
+    return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+  }
+  function getWhatsAppHref(msg) {
+    const enc = encodeURIComponent(msg);
+    return isMobileDevice()
+      ? `whatsapp://send?text=${enc}`
+      : `https://api.whatsapp.com/send?text=${enc}`;
+  }
   function openWhatsAppText(msg) {
-    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+    const href = getWhatsAppHref(msg);
+    if (isMobileDevice()) {
+      window.location.href = href;
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+  async function copyMessageText(msg) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(msg);
+        showToast('Mensagem copiada! Cole no WhatsApp.');
+        return;
+      }
+    } catch { /* fallback abaixo */ }
+    const ta = document.createElement('textarea');
+    ta.value = msg;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      showToast('Mensagem copiada! Cole no WhatsApp.');
+    } catch {
+      showToast('Não deu pra copiar automaticamente.');
+    }
+    ta.remove();
+  }
+  async function shareMessageNative(msg, title) {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: title || 'Planejamento de Academia', text: msg });
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
+    openWhatsAppText(msg);
   }
   function buildValeCreatedMsg(v) {
     const metaTxt = `${METRIC_LABELS[v.metric] || v.metric}: meta ${v.target}`;
@@ -83,63 +137,197 @@
     );
   }
 
-  // ---------- MÉTRICAS & CONQUISTAS ----------
+  // ---------- MÉTRICAS & CONQUISTAS (EDITE AQUI PARA ADICIONAR/ALTERAR) ----------
   function computeMetrics() {
     ensureRewardsState();
     const now = new Date();
     const prefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-`;
 
     let totalWorkouts = 0, monthWorkouts = 0, lightDays = 0;
+    let mondayCount = 0, sundayCount = 0, weekendCount = 0;
+    const monthCounts = {};
+    const weekCounts = {};
+    const activeDayNums = [];
+
     Object.entries(state.checkins || {}).forEach(([k, ci]) => {
       if (!isActive(ci)) return;
       totalWorkouts++;
       if (k.startsWith(prefix)) monthWorkouts++;
       if (ci.status === 'light') lightDays++;
+
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(k);
+      if (m) {
+        const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+        const ym = `${m[1]}-${m[2]}`;
+        monthCounts[ym] = (monthCounts[ym] || 0) + 1;
+
+        const dt = new Date(Date.UTC(y, mo - 1, d));
+        const dow = dt.getUTCDay();
+        if (dow === 1) mondayCount++;
+        if (dow === 0) sundayCount++;
+        if (dow === 0 || dow === 6) weekendCount++;
+
+        const diffToMon = (dow + 6) % 7;
+        const weekKey = Math.round((dt.getTime() - diffToMon * 86400000) / 86400000);
+        weekCounts[weekKey] = (weekCounts[weekKey] || 0) + 1;
+
+        activeDayNums.push(Math.round(dt.getTime() / 86400000));
+      }
     });
 
+    activeDayNums.sort((a, b) => a - b);
+    let maxRun = 0, curRun = 0, prevDay = null;
+    for (const dn of activeDayNums) {
+      if (prevDay === dn) continue;
+      if (prevDay !== null && dn === prevDay + 1) curRun++;
+      else curRun = 1;
+      if (curRun > maxRun) maxRun = curRun;
+      prevDay = dn;
+    }
+
+    const bestMonth = Math.max(0, ...Object.values(monthCounts));
+    const bestWeek = Math.max(0, ...Object.values(weekCounts));
     const streak = window.TREINO_EXTRAS && window.TREINO_EXTRAS.computeStreak
       ? window.TREINO_EXTRAS.computeStreak()
       : 0;
+    const bestStreak = Math.max(streak, maxRun);
 
-    let prCount = 0;
+    let prCount = 0, exWithHistory = 0, totalLogs = 0;
+    let maxGainSingle = 0, doubleWeightCount = 0, totalKgMax = 0;
+    const catsLogged = new Set();
+
     EXERCISES.forEach((ex) => {
       const hist = getHistory(ex.id);
-      if (hist.length < 2) return;
-      let runMax = hist[0].weight;
+      if (!hist || !hist.length) return;
+      exWithHistory++;
+      totalLogs += hist.length;
+      catsLogged.add(ex.category || 'Outros');
+      const firstW = Number(hist[0].weight) || 0;
+      let runMax = firstW;
       for (let i = 1; i < hist.length; i++) {
-        if (hist[i].weight > runMax) { runMax = hist[i].weight; prCount++; }
+        const w = Number(hist[i].weight) || 0;
+        if (w > runMax) { runMax = w; prCount++; }
       }
+      totalKgMax += runMax;
+      if (runMax - firstW > maxGainSingle) maxGainSingle = runMax - firstW;
+      if (firstW > 0 && runMax >= firstW * 2) doubleWeightCount++;
     });
 
     const extraItems = Array.isArray(state.dailyExtraItems) ? state.dailyExtraItems : [];
     const fullExtraDays = extraItems.length > 0
       ? Object.values(state.dailyExtras || {}).filter((map) => map && extraItems.every((it) => Boolean(map[it.id]))).length
       : 0;
+    const anyExtraChecks = Object.values(state.dailyExtras || {}).reduce((acc, map) => {
+      if (!map || typeof map !== 'object') return acc;
+      return acc + Object.values(map).filter(Boolean).length;
+    }, 0);
 
     return {
       total_workouts: totalWorkouts,
       month_workouts: monthWorkouts,
+      bestMonth,
+      bestWeek,
       streak,
+      best_streak: bestStreak,
+      mondayCount,
+      sundayCount,
+      weekendCount,
       prs: prCount,
-      minion: state.rewards.minionFound ? 1 : 0,
+      maxGainSingle: Math.round(maxGainSingle),
+      doubleWeightCount,
+      exWithHistory,
+      totalLogs,
+      catsLogged: catsLogged.size,
+      totalKgMax: Math.round(totalKgMax),
       lightDays,
-      fullExtraDays
+      fullExtraDays,
+      anyExtraChecks,
+      workoutsCount: Array.isArray(state.workouts) ? state.workouts.length : 0,
+      hasPlaylist: Boolean(state.extrasConfig && state.extrasConfig.playlistUrl),
+      valesRedeemed: state.rewards.vales.filter((v) => Boolean(v.redeemedAt)).length,
+      minion: state.rewards.minionFound ? 1 : 0
     };
   }
 
   function buildBadges(mt) {
+    // Basta adicionar, remover ou mudar números neste array `raw`:
     const raw = [
+      // Total de treinos
       { id: 'b_first', icon: '🌱', title: 'Primeiro passo', desc: 'Primeiro check-in de treino.', cur: mt.total_workouts, target: 1, unit: 'treino' },
-      { id: 'b_str3', icon: '🔥', title: '3 no foco', desc: 'Sequência de 3 treinos.', cur: mt.streak, target: 3, unit: 'seguidos' },
-      { id: 'b_str5', icon: '💪', title: '5 seguidos', desc: 'Sequência de 5 treinos.', cur: mt.streak, target: 5, unit: 'seguidos' },
-      { id: 'b_str10', icon: '⚡', title: 'Imparável', desc: 'Sequência de 10 treinos.', cur: mt.streak, target: 10, unit: 'seguidos' },
+      { id: 'b_t5', icon: '🌿', title: 'Engrenando', desc: '5 treinos concluídos.', cur: mt.total_workouts, target: 5, unit: 'treinos' },
+      { id: 'b_t10', icon: '🌼', title: 'Hábito nascendo', desc: '10 treinos concluídos.', cur: mt.total_workouts, target: 10, unit: 'treinos' },
+      { id: 'b_t20', icon: '🚀', title: '20 treinos', desc: '20 treinos no total.', cur: mt.total_workouts, target: 20, unit: 'treinos' },
+      { id: 'b_t50', icon: '🏅', title: 'Meio século', desc: '50 treinos no total.', cur: mt.total_workouts, target: 50, unit: 'treinos' },
+      { id: 'b_t100', icon: '💯', title: 'Centenária', desc: '100 treinos no total.', cur: mt.total_workouts, target: 100, unit: 'treinos' },
+      { id: 'b_t200', icon: '🔥', title: 'Veterana', desc: '200 treinos no total.', cur: mt.total_workouts, target: 200, unit: 'treinos' },
+      { id: 'b_t365', icon: '🗓️', title: 'Um ano inteiro', desc: '365 treinos somados (Difícil).', cur: mt.total_workouts, target: 365, unit: 'treinos' },
+      { id: 'b_t500', icon: '👑', title: 'Lenda do ferro', desc: '500 treinos somados (Muito difícil).', cur: mt.total_workouts, target: 500, unit: 'treinos' },
+      { id: 'b_t1000', icon: '🐉', title: 'Imortal', desc: '1.000 treinos! (Extremo)', cur: mt.total_workouts, target: 1000, unit: 'treinos' },
+
+      // Sequência consecutiva
+      { id: 'b_str3', icon: '🔥', title: '3 no foco', desc: 'Sequência de 3 dias.', cur: mt.best_streak, target: 3, unit: 'seguidos' },
+      { id: 'b_str5', icon: '💪', title: '5 seguidos', desc: 'Sequência de 5 dias.', cur: mt.best_streak, target: 5, unit: 'seguidos' },
+      { id: 'b_str7', icon: '📅', title: 'Semana perfeita', desc: '7 dias seguidos sem falhar.', cur: mt.best_streak, target: 7, unit: 'seguidos' },
+      { id: 'b_str10', icon: '⚡', title: 'Imparável', desc: 'Sequência de 10 dias.', cur: mt.best_streak, target: 10, unit: 'seguidos' },
+      { id: 'b_str14', icon: '🛡️', title: 'Quinzena de aço', desc: '14 dias seguidos.', cur: mt.best_streak, target: 14, unit: 'seguidos' },
+      { id: 'b_str30', icon: '🌙', title: 'Mês invicto', desc: '30 dias seguidos (Difícil).', cur: mt.best_streak, target: 30, unit: 'seguidos' },
+      { id: 'b_str60', icon: '💎', title: 'Diamante bruto', desc: '60 dias seguidos (Muito difícil).', cur: mt.best_streak, target: 60, unit: 'seguidos' },
+      { id: 'b_str100', icon: '🏆', title: 'Século consecutivo', desc: '100 dias seguidos (Extremo).', cur: mt.best_streak, target: 100, unit: 'seguidos' },
+      { id: 'b_str180', icon: '☄️', title: 'Meio ano invicto', desc: '180 dias seguidos (Extremo).', cur: mt.best_streak, target: 180, unit: 'seguidos' },
+      { id: 'b_str365', icon: '🌌', title: '365 dias seguidos', desc: '1 ano inteiro sem falhar! (Lendário)', cur: mt.best_streak, target: 365, unit: 'seguidos' },
+
+      // Ritmo mensal e semanal
+      { id: 'b_m4', icon: '🌤️', title: 'Mês ativo', desc: '4 treinos no mesmo mês.', cur: mt.bestMonth, target: 4, unit: 'no mês' },
+      { id: 'b_m8', icon: '📅', title: '8 no mês', desc: '8 dias ativos em um mês.', cur: mt.bestMonth, target: 8, unit: 'no mês' },
+      { id: 'b_m12', icon: '✨', title: 'Mês brilhante', desc: '12 dias ativos em um mês.', cur: mt.bestMonth, target: 12, unit: 'no mês' },
+      { id: 'b_m16', icon: '🌟', title: 'Mês dedicado', desc: '16 dias ativos em um mês.', cur: mt.bestMonth, target: 16, unit: 'no mês' },
+      { id: 'b_m20', icon: '🔥', title: 'Máquina do mês', desc: '20 dias ativos em um mês.', cur: mt.bestMonth, target: 20, unit: 'no mês' },
+      { id: 'b_m25', icon: '🤯', title: 'Morando na academia', desc: '25 dias ativos em um mês (Extremo).', cur: mt.bestMonth, target: 25, unit: 'no mês' },
+      { id: 'b_wk5', icon: '⚡', title: 'Semana turbo', desc: '5 treinos na mesma semana.', cur: mt.bestWeek, target: 5, unit: 'na semana' },
+
+      // Dias especiais e flexibilidade
+      { id: 'b_mon1', icon: '☕', title: 'Segunda paga', desc: 'Treinou numa segunda-feira.', cur: mt.mondayCount, target: 1, unit: 'segunda' },
+      { id: 'b_mon10', icon: '💪', title: 'Rainha da segunda', desc: '10 segundas-feiras treinadas.', cur: mt.mondayCount, target: 10, unit: 'segundas' },
+      { id: 'b_sun1', icon: '☀️', title: 'Domingo pago', desc: 'Treinou num domingo.', cur: mt.sundayCount, target: 1, unit: 'domingo' },
+      { id: 'b_we5', icon: '🎉', title: 'Fim de semana ativo', desc: '5 treinos em sábado ou domingo.', cur: mt.weekendCount, target: 5, unit: 'sáb/dom' },
+      { id: 'b_we20', icon: '🐺', title: 'Sem folga', desc: '20 treinos em sábado ou domingo (Difícil).', cur: mt.weekendCount, target: 20, unit: 'sáb/dom' },
+      { id: 'b_light', icon: '🌿', title: 'Sem culpa', desc: 'Usou o modo Dia leve.', cur: mt.lightDays, target: 1, unit: 'dia leve' },
+      { id: 'b_light10', icon: '🧘', title: 'Equilíbrio é tudo', desc: '10 dias no modo Dia leve.', cur: mt.lightDays, target: 10, unit: 'dias leves' },
+
+      // Recordes e força
       { id: 'b_pr1', icon: '🏆', title: 'Primeiro PR', desc: 'Bateu seu 1º recorde.', cur: mt.prs, target: 1, unit: 'recorde' },
       { id: 'b_pr5', icon: '👑', title: 'Colecionadora', desc: 'Bateu 5 recordes.', cur: mt.prs, target: 5, unit: 'recordes' },
-      { id: 'b_m8', icon: '📅', title: '8 no mês', desc: '8 dias ativos neste mês.', cur: mt.month_workouts, target: 8, unit: 'no mês' },
-      { id: 'b_m12', icon: '✨', title: 'Mês brilhante', desc: '12 dias ativos neste mês.', cur: mt.month_workouts, target: 12, unit: 'no mês' },
-      { id: 'b_t20', icon: '🚀', title: '20 treinos', desc: '20 treinos no total.', cur: mt.total_workouts, target: 20, unit: 'treinos' },
-      { id: 'b_light', icon: '🌿', title: 'Sem culpa', desc: 'Usou o modo Dia leve.', cur: mt.lightDays, target: 1, unit: 'dia leve' },
+      { id: 'b_pr15', icon: '📈', title: 'Evolução constante', desc: 'Bateu 15 recordes.', cur: mt.prs, target: 15, unit: 'recordes' },
+      { id: 'b_pr30', icon: '⚡', title: 'Força em alta', desc: 'Bateu 30 recordes.', cur: mt.prs, target: 30, unit: 'recordes' },
+      { id: 'b_pr50', icon: '🦅', title: 'Subida absurda', desc: '50 recordes batidos (Difícil).', cur: mt.prs, target: 50, unit: 'recordes' },
+      { id: 'b_pr100', icon: '🌋', title: 'Rainha do PR', desc: '100 recordes batidos! (Extremo)', cur: mt.prs, target: 100, unit: 'recordes' },
+      { id: 'b_gain10', icon: '🎯', title: '+10 kg de evolução', desc: 'Subiu 10 kg num mesmo exercício.', cur: mt.maxGainSingle, target: 10, unit: 'kg' },
+      { id: 'b_gain25', icon: '🦍', title: '+25 kg de evolução', desc: 'Subiu 25 kg num mesmo exercício (Muito difícil).', cur: mt.maxGainSingle, target: 25, unit: 'kg' },
+      { id: 'b_double', icon: '👯', title: 'Dobrou a carga', desc: 'Dobrou o peso inicial de 1 exercício (Difícil).', cur: mt.doubleWeightCount, target: 1, unit: 'exercício' },
+
+      // Registros e variedade
+      { id: 'b_ex3', icon: '📝', title: 'Anotando tudo', desc: 'Registrou carga em 3 exercícios.', cur: mt.exWithHistory, target: 3, unit: 'exercícios' },
+      { id: 'b_ex10', icon: '🗂️', title: 'Ficha preenchida', desc: 'Registrou carga em 10 exercícios.', cur: mt.exWithHistory, target: 10, unit: 'exercícios' },
+      { id: 'b_ex25', icon: '📚', title: 'Enciclopédia fitness', desc: 'Registrou carga em 25 exercícios.', cur: mt.exWithHistory, target: 25, unit: 'exercícios' },
+      { id: 'b_ex50', icon: '🏛️', title: 'Mestra dos aparelhos', desc: 'Registrou carga em 50 exercícios (Difícil).', cur: mt.exWithHistory, target: 50, unit: 'exercícios' },
+      { id: 'b_log25', icon: '🔢', title: '25 registros', desc: '25 anotações de carga.', cur: mt.totalLogs, target: 25, unit: 'registros' },
+      { id: 'b_log100', icon: '🧮', title: '100 registros', desc: '100 anotações de carga.', cur: mt.totalLogs, target: 100, unit: 'registros' },
+      { id: 'b_log500', icon: '🤖', title: 'Arquivo vivo', desc: '500 anotações de carga (Extremo).', cur: mt.totalLogs, target: 500, unit: 'registros' },
+      { id: 'b_cat5', icon: '🌈', title: 'Treino completo', desc: 'Cargas em 5 grupos musculares.', cur: mt.catsLogged, target: 5, unit: 'grupos' },
+      { id: 'b_kg500', icon: '🏋️', title: 'Meia tonelada', desc: 'Somar 500 kg nos seus recordes.', cur: mt.totalKgMax, target: 500, unit: 'kg' },
+      { id: 'b_kg2000', icon: '🏗️', title: '2 toneladas', desc: 'Somar 2.000 kg nos recordes (Extremo).', cur: mt.totalKgMax, target: 2000, unit: 'kg' },
+
+      // Extras, organização e segredos
       { id: 'b_extra', icon: '💧', title: 'Completona', desc: 'Fez todos os extras do dia.', cur: mt.fullExtraDays, target: 1, unit: 'dia completo' },
+      { id: 'b_extra10', icon: '🫧', title: 'Rotina em dia', desc: '10 dias com todos os extras.', cur: mt.fullExtraDays, target: 10, unit: 'dias completos' },
+      { id: 'b_extra50', icon: '💎', title: 'Disciplina pura', desc: '50 dias com todos os extras (Difícil).', cur: mt.fullExtraDays, target: 50, unit: 'dias completos' },
+      { id: 'b_extra100', icon: '🧊', title: 'Inquebrável nos extras', desc: '100 dias completos (Extremo).', cur: mt.fullExtraDays, target: 100, unit: 'dias completos' },
+      { id: 'b_excheck100', icon: '✅', title: '100 checks extras', desc: 'Marcar 100 itens extras no total.', cur: mt.anyExtraChecks, target: 100, unit: 'checks' },
+      { id: 'b_wkt1', icon: '🛠️', title: 'Arquiteta', desc: 'Criou seu primeiro treino.', cur: mt.workoutsCount, target: 1, unit: 'treino' },
+      { id: 'b_wkt4', icon: '🧩', title: 'Rotina completa', desc: 'Tem 4 treinos montados.', cur: mt.workoutsCount, target: 4, unit: 'treinos' },
+      { id: 'b_pl', icon: '🎵', title: 'No ritmo', desc: 'Adicionou uma playlist em Ajustes.', cur: mt.hasPlaylist ? 1 : 0, target: 1, unit: 'playlist' },
+      { id: 'b_vale1', icon: '🎁', title: 'Primeiro mimo', desc: 'Resgatou 1 vale-recompensa.', cur: mt.valesRedeemed, target: 1, unit: 'vale' },
+      { id: 'b_vale5', icon: '🍾', title: 'Rainha dos vales', desc: 'Resgatou 5 vales-recompensa.', cur: mt.valesRedeemed, target: 5, unit: 'vales' },
       { id: 'b_minion', icon: '💛', title: 'Segredo fofo', desc: 'Achou o easter egg!', cur: mt.minion, target: 1, unit: 'segredo' }
     ];
     return raw.map((b) => ({
@@ -224,7 +412,9 @@
       touch-action: manipulation;
     }
 
-    .header .tabs { display: none !important; }
+   .header .tabs { display: none !important; }
+    .header-right > button:not(#caTourBtn),
+    #temaNavBtn { display: none !important; }
 
     .ca-nav {
       display: inline-flex;
@@ -780,18 +970,17 @@
     /* ============ POLIMENTO MOBILE REAL (<= 680px) ============ */
     @media (max-width: 680px) {
       .header {
-        padding: 10px 14px !important;
+        padding: 10px 12px 8px !important;
         gap: 8px !important;
-        flex-wrap: nowrap !important;
+        flex-wrap: wrap !important;
       }
-      .header-right { gap: 6px !important; flex-shrink: 0; }
-      .header-right > button:not(#caTourBtn):not(#temaNavBtn) { display: none !important; }
-      #caTourBtn, #temaNavBtn { min-height: 36px; padding: 0 10px; font-size: 0.78rem; }
+      .header-right { gap: 6px !important; flex-shrink: 0; margin-left: auto; }
+      #caTourBtn { min-height: 34px; padding: 0 10px; font-size: 0.78rem; }
 
       input, select, textarea, .input, .select { font-size: 16px !important; }
       .btn { min-height: 40px; }
 
-      .main { padding: 12px 12px calc(118px + env(safe-area-inset-bottom)) !important; }
+      .main { padding: 12px 12px calc(76px + env(safe-area-inset-bottom)) !important; }
       .card { padding: 14px !important; border-radius: 16px !important; }
       .section-head {
         flex-direction: column !important;
@@ -883,24 +1072,19 @@
       .ca-badges-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
       .ca-form-grid { grid-template-columns: 1fr !important; }
 
-      /* Bottom Navigation Bar fixo no rodapé do viewport */
+     /* Abas fixas no topo dentro do cabeçalho */
       .ca-nav {
-        position: fixed !important;
-        left: 0 !important;
-        right: 0 !important;
-        bottom: 0 !important;
-        top: auto !important;
+        order: 3;
+        flex: 1 0 100%;
         width: 100% !important;
-        z-index: 60 !important;
-        border-radius: 20px 20px 0 0;
-        padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
-        background: var(--header-bg, var(--surface));
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
-        border-top: 1px solid var(--border);
-        box-shadow: 0 -8px 26px rgba(0,0,0,0.09);
-        justify-content: space-around;
-        gap: 1px;
+        position: static !important;
+        border-radius: 14px;
+        padding: 4px;
+        background: var(--tabs-bg, var(--surface-subtle));
+        justify-content: space-between;
+        gap: 2px;
+        box-shadow: none;
+        border-top: none;
       }
       .ca-nav-btn {
         flex: 1 1 0;
@@ -909,27 +1093,25 @@
         justify-content: center;
         gap: 2px;
         padding: 5px 2px;
-        min-height: 52px;
+        min-height: 46px;
         font-size: 0.62rem;
         letter-spacing: -0.015em;
-        border-radius: 12px;
-        box-shadow: none !important;
-        background: transparent !important;
+        border-radius: 10px;
+      }
+      .ca-nav-btn.active {
+        background: var(--surface) !important;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.08) !important;
       }
       .ca-nav-btn .lbl-desk { display: none; }
       .ca-nav-btn .lbl-mob { display: inline; }
       .ca-nav-btn span.ic {
-        font-size: 1.15rem;
+        font-size: 1.05rem;
         line-height: 1;
-        padding: 3px 9px;
-        border-radius: 999px;
-        transition: background 0.15s;
       }
-      .ca-nav-btn.active span.ic { background: var(--accent-soft); }
       .ca-nav-dot {
         position: absolute;
-        top: 4px;
-        right: 12%;
+        top: 3px;
+        right: 10%;
         min-width: 15px;
         height: 15px;
         font-size: 0.6rem;
@@ -937,13 +1119,19 @@
 
       /* Timer, Minion e Toast */
       #tpTimerWrap {
-        bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+        bottom: calc(14px + env(safe-area-inset-bottom)) !important;
         left: 10px !important;
         right: auto !important;
         max-width: calc(100vw - 20px) !important;
         z-index: 56 !important;
       }
       .ee-wrap {
+        bottom: calc(12px + env(safe-area-inset-bottom)) !important;
+        right: 6px !important;
+        transform: scale(0.78);
+        transform-origin: bottom right;
+        z-index: 44 !important;
+      }      .ee-wrap {
         bottom: calc(74px + env(safe-area-inset-bottom)) !important;
         right: 6px !important;
         transform: scale(0.78);
@@ -989,23 +1177,10 @@
     <button type="button" class="ca-nav-btn" data-group="settings" onclick="switchTab('settings')"><span class="ic">⚙️</span><span>Ajustes</span></button>
   `;
 
-  // Posiciona fora do .header no celular (evita ficar preso pelo backdrop-filter) e dentro do .header no PC
-  function placeNavBar() {
-    if (window.innerWidth <= 680) {
-      if (navBar.parentNode !== document.body) document.body.appendChild(navBar);
-    } else {
-      const tabsEl = document.querySelector('.header .tabs');
-      if (tabsEl && tabsEl.parentNode) {
-        if (navBar.parentNode !== tabsEl.parentNode) tabsEl.parentNode.insertBefore(navBar, tabsEl);
-      } else if (headerRight && headerRight.parentNode) {
-        if (navBar.parentNode !== headerRight.parentNode) headerRight.parentNode.insertBefore(navBar, headerRight);
-      } else if (headerEl && navBar.parentNode !== headerEl) {
-        headerEl.appendChild(navBar);
-      }
-    }
-  }
-  placeNavBar();
-  window.addEventListener('resize', placeNavBar);
+// Mantém a barra de abas sempre no topo dentro do cabeçalho (PC e celular)
+  const tabsEl = document.querySelector('.header .tabs');
+  if (tabsEl && tabsEl.parentNode) tabsEl.parentNode.insertBefore(navBar, tabsEl);
+  else if (headerEl) headerEl.appendChild(navBar);
 
   if (headerRight && !document.getElementById('caTourBtn')) {
     const tBtn = document.createElement('button');
@@ -1237,6 +1412,8 @@
     if (!v) { valeModalId = null; valeBackdrop.classList.remove('open'); return; }
 
     const msg = buildValeRedeemMsg(v);
+    const waHref = escapeHtml(getWhatsAppHref(msg));
+    const waTarget = isMobileDevice() ? '' : 'target="_blank" rel="noopener"';
     valeBackdrop.classList.add('open');
     valeBackdrop.innerHTML = `
       <div class="ca-modal" role="dialog" aria-modal="true">
@@ -1244,12 +1421,78 @@
         <h3 style="font-family:var(--font-display);font-size:1.22rem;font-weight:700;color:var(--accent);">Vale liberado!</h3>
         <div style="font-size:1rem;font-weight:700;color:var(--text);">${escapeHtml(v.reward)}</div>
         <div class="ca-msg-preview">${escapeHtml(msg)}</div>
-        <p style="font-size:0.78rem;color:var(--text-muted);">Ao resgatar, este vale sai da lista ativa e vai para o <strong>Histórico de vales</strong>. No WhatsApp é só escolher o destinatário!</p>
+        <p style="font-size:0.78rem;color:var(--text-muted);">Ao resgatar, este vale vai para o <strong>Histórico de vales</strong>. Se o botão verde não abrir direto, use <strong>Compartilhar</strong> ou <strong>Copiar</strong>.</p>
         <div style="display:flex;flex-direction:column;gap:8px;">
-          <button type="button" class="btn ca-btn-wa" onclick="CONQUISTAS.redeemAndShare('${v.id}')">📲 Resgatar e enviar no WhatsApp</button>
+          <a class="btn ca-btn-wa" style="text-decoration:none;justify-content:center;" href="${waHref}" ${waTarget} onclick="CONQUISTAS.markRedeemedDelayed('${v.id}')">📲 Abrir no WhatsApp</a>
+          <button type="button" class="btn" onclick="CONQUISTAS.nativeShareVale('${v.id}','redeem')">📤 Compartilhar (menu do celular)</button>
+          <button type="button" class="btn btn-sm" onclick="CONQUISTAS.copyValeMsg('${v.id}','redeem')">📋 Copiar mensagem</button>
           <button type="button" class="btn" onclick="CONQUISTAS.confirmRedeem('${v.id}')">Só resgatar agora ✓</button>
           <button type="button" class="btn btn-ghost btn-sm" onclick="CONQUISTAS.closeRedeemModal()">Cancelar</button>
         </div>
+      </div>
+    `;
+  }
+
+  function renderCreatedValeModal() {
+    if (!createdValeModalId) { createdValeBackdrop.classList.remove('open'); return; }
+    const v = state.rewards.vales.find((x) => x.id === createdValeModalId);
+    if (!v) { createdValeModalId = null; createdValeBackdrop.classList.remove('open'); return; }
+
+    const msg = buildValeCreatedMsg(v);
+    const waHref = escapeHtml(getWhatsAppHref(msg));
+    const waTarget = isMobileDevice() ? '' : 'target="_blank" rel="noopener"';
+    createdValeBackdrop.classList.add('open');
+    createdValeBackdrop.innerHTML = `
+      <div class="ca-modal" role="dialog" aria-modal="true">
+        <div style="font-size:2.2rem;line-height:1;">✨🎁</div>
+        <h3 style="font-family:var(--font-display);font-size:1.18rem;font-weight:700;color:var(--text);">Vale criado!</h3>
+        <p style="font-size:0.82rem;color:var(--text-muted);">Mande a mensagem no WhatsApp pra ficar combinadinho (ou use Compartilhar / Copiar).</p>
+        <div class="ca-msg-preview">${escapeHtml(msg)}</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <a class="btn ca-btn-wa" style="text-decoration:none;justify-content:center;" href="${waHref}" ${waTarget} onclick="setTimeout(() => CONQUISTAS.closeCreatedValeModal(), 350)">📲 Abrir no WhatsApp</a>
+          <button type="button" class="btn" onclick="CONQUISTAS.nativeShareVale('${v.id}','created')">📤 Compartilhar (menu do celular)</button>
+          <button type="button" class="btn btn-sm" onclick="CONQUISTAS.copyValeMsg('${v.id}','created')">📋 Copiar mensagem</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="CONQUISTAS.closeCreatedValeModal()">Agora não</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderHistoryModal() {
+    if (!historyModalOpen) { historyBackdrop.classList.remove('open'); return; }
+    ensureRewardsState();
+    const list = state.rewards.vales
+      .filter((v) => Boolean(v.redeemedAt))
+      .sort((a, b) => (b.redeemedAt || 0) - (a.redeemedAt || 0));
+
+    historyBackdrop.classList.add('open');
+    historyBackdrop.innerHTML = `
+      <div class="ca-modal" role="dialog" aria-modal="true">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;">
+          <div>
+            <h3 style="font-family:var(--font-display);font-size:1.12rem;font-weight:700;">📜 Histórico de vales</h3>
+            <p style="font-size:0.78rem;color:var(--text-muted);">${list.length} resgatado${list.length === 1 ? '' : 's'}</p>
+          </div>
+          <button type="button" class="icon-btn" style="font-size:1.35rem;" onclick="CONQUISTAS.closeHistoryModal()">&times;</button>
+        </div>
+        ${list.length
+          ? `<div class="ca-hist-list">${list.map((v) => `
+              <div class="ca-hist-item">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                  <strong style="font-size:0.9rem;color:var(--text);">🎁 ${escapeHtml(v.reward)}</strong>
+                  <span class="tag" style="font-size:0.68rem;">${new Date(v.redeemedAt).toLocaleDateString('pt-BR')}</span>
+                </div>
+                <div style="font-size:0.76rem;color:var(--text-secondary);">Meta: ${escapeHtml(v.title)} · ${METRIC_LABELS[v.metric] || v.metric} (${v.target})</div>
+                <div class="btn-row" style="gap:6px;margin-top:2px;">
+                  <a class="btn btn-sm ca-btn-wa" style="text-decoration:none;" href="${escapeHtml(getWhatsAppHref(buildValeRedeemMsg(v)))}" ${isMobileDevice() ? '' : 'target="_blank" rel="noopener"'}>📲 WhatsApp</a>
+                  <button type="button" class="btn btn-sm" onclick="CONQUISTAS.copyValeMsg('${v.id}','redeem')">📋 Copiar</button>
+                  <button type="button" class="btn btn-sm" onclick="CONQUISTAS.unredeemVale('${v.id}')">Restaurar</button>
+                </div>
+              </div>
+            `).join('')}</div>`
+          : `<p class="ca-set-desc" style="padding:18px 0;">Nenhum vale resgatado ainda. Quando você resgatar um prêmio, ele aparece aqui!</p>`
+        }
+        <button type="button" class="btn btn-sm" onclick="CONQUISTAS.closeHistoryModal()">Fechar</button>
       </div>
     `;
   }
@@ -1768,28 +2011,30 @@
     }
   }
 
-  async function shareBackup() {
+ async function shareBackup() {
     const text = buildExportText(true);
-    markBackupDone();
     if (navigator.share) {
       try {
         const file = new File([text], 'backup-treinos.txt', { type: 'text/plain' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           await navigator.share({ title: 'Backup - Planejamento de Academia', text: 'Meu backup de treinos', files: [file] });
+          markBackupDone();
           return;
         }
         await navigator.share({ title: 'Backup - Planejamento de Academia', text });
+        markBackupDone();
         return;
       } catch (e) {
         if (e && e.name === 'AbortError') return;
       }
     }
+    markBackupDone();
     const encoded = encodeURIComponent(text);
     if (encoded.length <= 2800) {
-      window.open(`https://wa.me/?text=${encoded}`, '_blank', 'noopener,noreferrer');
+      openWhatsAppText(text);
       showToast('Abrindo WhatsApp...');
     } else {
-      try { await navigator.clipboard.writeText(text); } catch { /* ignore */ }
+      await copyMessageText(text);
       downloadBackup();
       showToast('Backup grande baixado (.txt) — envie no WhatsApp.');
     }
@@ -1894,7 +2139,7 @@
                     <div style="font-size:0.73rem;color:var(--text-muted);">${METRIC_LABELS[v.metric] || v.metric}: meta ${v.target}${v.redeemedAt ? ' · Resgatado (no histórico)' : ''}</div>
                   </div>
                   <div class="btn-row" style="gap:5px;">
-                    <button type="button" class="btn btn-sm ca-btn-wa" onclick="CONQUISTAS.shareValeCreated('${v.id}')">📲 WhatsApp</button>
+                   <a class="btn btn-sm ca-btn-wa" style="text-decoration:none;" href="${escapeHtml(getWhatsAppHref(buildValeCreatedMsg(v)))}" ${isMobileDevice() ? '' : 'target="_blank" rel="noopener"'}>📲 WhatsApp</a>
                     <button type="button" class="btn btn-sm btn-ghost" style="color:var(--danger);" onclick="CONQUISTAS.deleteVale('${v.id}')">Excluir</button>
                   </div>
                 </div>
@@ -2221,16 +2466,45 @@
       renderRewardsPanel();
       showToast('Resgatado! Movido para o Histórico de vales.');
     },
+   markRedeemedDelayed(id) {
+      setTimeout(() => {
+        const v = state.rewards.vales.find((x) => x.id === id);
+        if (!v || v.redeemedAt) return;
+        v.redeemedAt = Date.now();
+        persist();
+        valeModalId = null;
+        valeBackdrop.classList.remove('open');
+        renderRewardsPanel();
+        showToast('Vale movido para o Histórico!');
+      }, 350);
+    },
     redeemAndShare(id) {
       const v = state.rewards.vales.find((x) => x.id === id);
       if (!v) return;
       openWhatsAppText(buildValeRedeemMsg(v));
-      v.redeemedAt = Date.now();
-      persist();
-      valeModalId = null;
-      valeBackdrop.classList.remove('open');
-      renderRewardsPanel();
-      showToast('Abrindo WhatsApp! Vale movido para o Histórico.');
+      window.CONQUISTAS.markRedeemedDelayed(id);
+    },
+    async nativeShareVale(id, mode) {
+      const v = state.rewards.vales.find((x) => x.id === id);
+      if (!v) return;
+      const msg = mode === 'created' ? buildValeCreatedMsg(v) : buildValeRedeemMsg(v);
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'Vale - Planejamento de Academia', text: msg });
+          if (mode === 'redeem' && !v.redeemedAt) window.CONQUISTAS.confirmRedeem(id);
+          return;
+        } catch (e) {
+          if (e && e.name === 'AbortError') return;
+        }
+      }
+      openWhatsAppText(msg);
+      if (mode === 'redeem') window.CONQUISTAS.markRedeemedDelayed(id);
+    },
+    copyValeMsg(id, mode) {
+      const v = state.rewards.vales.find((x) => x.id === id);
+      if (!v) return;
+      const msg = mode === 'created' ? buildValeCreatedMsg(v) : buildValeRedeemMsg(v);
+      copyMessageText(msg);
     },
     shareValeProof(id) {
       const v = state.rewards.vales.find((x) => x.id === id);
