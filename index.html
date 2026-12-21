@@ -18,11 +18,17 @@
       --accent-soft: #eff6ff;
       --danger: #dc2626;
       --danger-soft: #fef2f2;
+      --danger-border: #fecaca;
       --success: #16a34a;
       --success-soft: #f0fdf4;
+      --success-border: #bbf7d0;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --warn-border: #fde68a;
       --radius: 12px;
       --radius-sm: 8px;
       --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+      --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.14);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -42,17 +48,17 @@
       border-bottom: 1px solid var(--border);
       position: sticky;
       top: 0;
-      z-index: 20;
+      z-index: 25;
     }
 
     .header-inner {
-      max-width: 980px;
+      max-width: 1040px;
       margin: 0 auto;
-      padding: 14px 20px;
+      padding: 12px 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 12px;
       flex-wrap: wrap;
     }
 
@@ -69,9 +75,16 @@
     }
 
     .brand span {
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       color: var(--text-muted);
       font-weight: 450;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
     .tabs {
@@ -86,9 +99,9 @@
       border: none;
       background: transparent;
       color: var(--text-secondary);
-      font-size: 0.85rem;
+      font-size: 0.83rem;
       font-weight: 500;
-      padding: 7px 14px;
+      padding: 7px 12px;
       border-radius: 7px;
       cursor: pointer;
       display: inline-flex;
@@ -96,6 +109,7 @@
       gap: 6px;
       transition: background 0.15s, color 0.15s, box-shadow 0.15s;
       white-space: nowrap;
+      font-family: inherit;
     }
 
     .tab-btn:hover { color: var(--text); }
@@ -107,9 +121,9 @@
     }
 
     .tab-count {
-      background: var(--surface-subtle);
-      color: var(--text-muted);
-      font-size: 0.72rem;
+      background: var(--border);
+      color: var(--text-secondary);
+      font-size: 0.7rem;
       padding: 1px 6px;
       border-radius: 999px;
       font-weight: 600;
@@ -122,7 +136,7 @@
 
     /* Main Container */
     .main {
-      max-width: 980px;
+      max-width: 1040px;
       margin: 0 auto;
       padding: 28px 20px 64px;
     }
@@ -157,9 +171,10 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
-      font-size: 0.86rem;
+      font-size: 0.84rem;
       font-weight: 500;
-      padding: 9px 16px;
+      font-family: inherit;
+      padding: 8px 14px;
       border-radius: var(--radius-sm);
       border: 1px solid var(--border);
       background: var(--surface);
@@ -167,6 +182,7 @@
       cursor: pointer;
       transition: background 0.15s, border-color 0.15s, color 0.15s;
       white-space: nowrap;
+      text-decoration: none;
     }
 
     .btn:hover { background: var(--surface-subtle); border-color: var(--border-strong); }
@@ -201,27 +217,27 @@
       background: transparent;
       color: var(--text-muted);
       padding: 6px 9px;
-      font-size: 0.82rem;
+      font-size: 0.81rem;
     }
 
     .btn-danger-soft:hover { background: var(--danger-soft); color: var(--danger); }
 
     .btn-danger-confirm {
       background: var(--danger-soft);
-      border-color: #fecaca;
+      border-color: var(--danger-border);
       color: var(--danger);
       padding: 6px 10px;
-      font-size: 0.82rem;
+      font-size: 0.81rem;
     }
 
     .btn-sm {
-      padding: 6px 11px;
-      font-size: 0.8rem;
+      padding: 5px 10px;
+      font-size: 0.78rem;
     }
 
-    .input, .select {
+    .input, .select, .textarea {
       width: 100%;
-      font-size: 0.9rem;
+      font-size: 0.89rem;
       font-family: inherit;
       padding: 9px 12px;
       border-radius: var(--radius-sm);
@@ -232,16 +248,22 @@
       transition: border-color 0.15s, box-shadow 0.15s;
     }
 
-    .input:focus, .select:focus {
+    .textarea {
+      resize: vertical;
+      min-height: 68px;
+      line-height: 1.45;
+    }
+
+    .input:focus, .select:focus, .textarea:focus {
       border-color: var(--accent);
       box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
     }
 
-    .input::placeholder { color: #a1a1aa; }
+    .input::placeholder, .textarea::placeholder { color: #a1a1aa; }
 
     .label {
       display: block;
-      font-size: 0.8rem;
+      font-size: 0.79rem;
       font-weight: 600;
       color: var(--text-secondary);
       margin-bottom: 6px;
@@ -258,7 +280,7 @@
     /* Empty State */
     .empty {
       text-align: center;
-      padding: 56px 24px;
+      padding: 52px 24px;
       background: var(--surface);
       border: 1px dashed var(--border-strong);
       border-radius: var(--radius);
@@ -271,12 +293,47 @@
     }
 
     .empty p {
-      font-size: 0.88rem;
+      font-size: 0.87rem;
       color: var(--text-muted);
-      margin-bottom: 20px;
-      max-width: 380px;
+      margin-bottom: 18px;
+      max-width: 400px;
       margin-left: auto;
       margin-right: auto;
+    }
+
+    /* Alert / Warning Boxes */
+    .alert-box {
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+    }
+
+    .alert-warn {
+      background: var(--warn-soft);
+      border-color: var(--warn-border);
+      color: var(--warn);
+    }
+
+    .alert-danger {
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+      color: #b91c1c;
+    }
+
+    .alert-success {
+      background: var(--success-soft);
+      border-color: var(--success-border);
+      color: #15803d;
+    }
+
+    .alert-info {
+      background: var(--accent-soft);
+      border-color: #bfdbfe;
+      color: #1e40af;
     }
 
     /* Workouts List */
@@ -290,44 +347,95 @@
       padding: 16px 20px;
       border-bottom: 1px solid var(--border);
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 12px;
       flex-wrap: wrap;
     }
 
     .workout-title {
-      font-size: 1rem;
+      font-size: 1.02rem;
       font-weight: 650;
       letter-spacing: -0.01em;
     }
 
     .workout-meta {
-      font-size: 0.8rem;
+      font-size: 0.79rem;
       color: var(--text-muted);
       margin-top: 2px;
+    }
+
+    .workout-note-view {
+      margin: 10px 20px 0;
+      padding: 8px 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+    }
+
+    .workout-note-editor {
+      margin: 10px 20px 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .workout-overlap-bar {
+      margin: 10px 20px 0;
+      padding: 9px 12px;
+      background: var(--warn-soft);
+      border: 1px solid var(--warn-border);
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      color: var(--warn);
+    }
+
+    .workout-overlap-bar summary {
+      cursor: pointer;
+      font-weight: 600;
+      list-style: none;
+    }
+
+    .workout-overlap-bar summary::-webkit-details-marker { display: none; }
+
+    .workout-overlap-bar ul {
+      margin: 6px 0 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-weight: 400;
     }
 
     .workout-actions {
       display: flex;
       align-items: center;
       gap: 4px;
+      flex-wrap: wrap;
     }
 
     .exercise-row {
-      padding: 12px 20px;
+      padding: 13px 20px;
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      flex-direction: column;
+      gap: 8px;
       border-bottom: 1px solid var(--surface-subtle);
-      flex-wrap: wrap;
     }
 
     .exercise-row:last-child { border-bottom: none; }
 
+    .exercise-row-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
     .ex-info {
-      min-width: 180px;
+      min-width: 190px;
       flex: 1;
     }
 
@@ -336,12 +444,12 @@
       font-weight: 500;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       flex-wrap: wrap;
     }
 
     .tag {
-      font-size: 0.7rem;
+      font-size: 0.69rem;
       font-weight: 500;
       color: var(--text-muted);
       background: var(--surface-subtle);
@@ -349,16 +457,47 @@
       border-radius: 999px;
     }
 
+    .tag-warn {
+      background: var(--warn-soft);
+      color: var(--warn);
+      border: 1px solid var(--warn-border);
+    }
+
     .ex-sub {
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       color: var(--text-muted);
       margin-top: 2px;
+    }
+
+    .ex-note-line {
+      font-size: 0.79rem;
+      color: var(--text-secondary);
+      background: var(--bg);
+      border-left: 2px solid var(--border-strong);
+      padding: 4px 10px;
+      border-radius: 0 6px 6px 0;
+      margin-top: 5px;
+      white-space: pre-wrap;
+    }
+
+    .ex-note-editor {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .ex-note-editor .input {
+      flex: 1;
+      min-width: 180px;
+      padding: 6px 10px;
+      font-size: 0.82rem;
     }
 
     .ex-controls {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
 
     .weight-group {
@@ -378,11 +517,11 @@
     }
 
     .weight-input {
-      width: 68px;
+      width: 66px;
       border: none;
       background: transparent;
-      padding: 6px 8px 6px 10px;
-      font-size: 0.88rem;
+      padding: 6px 6px 6px 9px;
+      font-size: 0.87rem;
       font-weight: 500;
       text-align: right;
       color: var(--text);
@@ -391,9 +530,9 @@
     }
 
     .weight-unit {
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       color: var(--text-muted);
-      padding-right: 9px;
+      padding-right: 8px;
       user-select: none;
     }
 
@@ -401,6 +540,7 @@
       padding: 6px 10px;
       font-size: 0.78rem;
       font-weight: 500;
+      font-family: inherit;
       border-radius: var(--radius-sm);
       border: 1px solid var(--border);
       background: var(--surface);
@@ -418,8 +558,8 @@
     }
 
     .icon-btn {
-      width: 32px;
-      height: 32px;
+      width: 30px;
+      height: 30px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -429,6 +569,10 @@
       color: var(--text-muted);
       cursor: pointer;
       transition: all 0.15s;
+      font-size: 0.82rem;
+      font-weight: 600;
+      font-family: inherit;
+      flex-shrink: 0;
     }
 
     .icon-btn:hover {
@@ -436,47 +580,72 @@
       color: var(--accent);
     }
 
+    .help-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+
+    .help-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
     /* Builder Layout */
     .builder-banner {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
       background: var(--accent-soft);
       color: #1e40af;
       border: 1px solid #bfdbfe;
       padding: 10px 14px;
       border-radius: var(--radius-sm);
-      font-size: 0.84rem;
+      font-size: 0.83rem;
       margin-bottom: 16px;
+      flex-wrap: wrap;
     }
 
-    .builder-name-card {
+    .builder-meta-card {
       padding: 18px 20px;
       margin-bottom: 16px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
     }
 
     .builder-grid {
       display: grid;
-      grid-template-columns: 1.45fr 1fr;
+      grid-template-columns: 1.38fr 1fr;
       gap: 16px;
       align-items: start;
     }
 
-    .library-card {
-      overflow: hidden;
-    }
+    .library-card { overflow: hidden; }
 
     .library-tools {
-      padding: 16px 18px;
+      padding: 15px 18px;
       border-bottom: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 11px;
     }
 
-    .search-wrap {
-      position: relative;
-    }
+    .search-wrap { position: relative; }
 
     .search-wrap svg {
       position: absolute;
@@ -487,9 +656,7 @@
       pointer-events: none;
     }
 
-    .search-wrap .input {
-      padding-left: 34px;
-    }
+    .search-wrap .input { padding-left: 34px; }
 
     .chips {
       display: flex;
@@ -501,8 +668,9 @@
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text-secondary);
-      font-size: 0.78rem;
+      font-size: 0.77rem;
       font-weight: 500;
+      font-family: inherit;
       padding: 5px 11px;
       border-radius: 999px;
       cursor: pointer;
@@ -518,7 +686,7 @@
     }
 
     .library-list {
-      max-height: 490px;
+      max-height: 520px;
       overflow-y: auto;
     }
 
@@ -529,7 +697,7 @@
       border-bottom: 1px solid var(--border);
       border-top: 1px solid var(--border);
       padding: 7px 18px;
-      font-size: 0.72rem;
+      font-size: 0.71rem;
       font-weight: 650;
       text-transform: uppercase;
       letter-spacing: 0.05em;
@@ -542,8 +710,8 @@
     .lib-item {
       display: flex;
       align-items: center;
-      gap: 11px;
-      padding: 10px 18px;
+      gap: 10px;
+      padding: 9px 16px 9px 18px;
       border-bottom: 1px solid var(--surface-subtle);
       cursor: pointer;
       transition: background 0.12s;
@@ -574,23 +742,37 @@
     .lib-check svg { display: none; color: #fff; }
     .lib-item.selected .lib-check svg { display: block; }
 
-    .lib-name {
-      font-size: 0.89rem;
-      color: var(--text);
+    .lib-main {
       flex: 1;
+      min-width: 0;
+    }
+
+    .lib-name {
+      font-size: 0.87rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
     }
 
     .lib-item.selected .lib-name { font-weight: 500; }
 
-    .lib-last {
-      font-size: 0.74rem;
+    .lib-subarea {
+      font-size: 0.72rem;
       color: var(--text-muted);
+    }
+
+    .lib-last {
+      font-size: 0.73rem;
+      color: var(--text-muted);
+      white-space: nowrap;
     }
 
     .lib-empty {
       padding: 36px 20px;
       text-align: center;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       color: var(--text-muted);
     }
 
@@ -602,63 +784,110 @@
     }
 
     .selected-head {
-      padding: 14px 18px;
+      padding: 13px 16px;
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
     }
 
-    .selected-head h3 {
-      font-size: 0.92rem;
-      font-weight: 600;
+    .selected-head h3 { font-size: 0.91rem; font-weight: 600; }
+
+    .overlap-panel {
+      padding: 10px 14px;
+      background: var(--warn-soft);
+      border-bottom: 1px solid var(--warn-border);
+      font-size: 0.78rem;
+      color: var(--warn);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .overlap-panel strong {
+      display: block;
+      font-size: 0.79rem;
+    }
+
+    .overlap-item-tip {
+      font-size: 0.74rem;
+      color: #92400e;
+      margin-top: 2px;
     }
 
     .selected-list {
-      max-height: 360px;
+      max-height: 410px;
       overflow-y: auto;
     }
 
     .selected-empty {
       padding: 28px 18px;
       text-align: center;
-      font-size: 0.84rem;
+      font-size: 0.83rem;
       color: var(--text-muted);
     }
 
     .sel-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 10px 18px;
+      padding: 11px 16px;
       border-bottom: 1px solid var(--surface-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .sel-item.dup {
+      background: #fffdf5;
     }
 
     .sel-item:last-child { border-bottom: none; }
 
+    .sel-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
     .sel-info { flex: 1; min-width: 0; }
 
     .sel-name {
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       font-weight: 500;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
     }
 
     .sel-cat {
-      font-size: 0.72rem;
+      font-size: 0.71rem;
       color: var(--text-muted);
     }
 
-    .sel-actions {
+    .sel-controls {
       display: flex;
       align-items: center;
       gap: 6px;
     }
 
-    .sel-actions .weight-input { width: 58px; font-size: 0.84rem; padding: 5px 6px 5px 8px; }
+    .sel-controls .weight-input { width: 56px; font-size: 0.82rem; padding: 5px 5px 5px 7px; }
+
+    .sel-note-input {
+      width: 100%;
+      font-size: 0.78rem;
+      font-family: inherit;
+      padding: 6px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+    }
+
+    .sel-note-input:focus {
+      border-color: var(--accent);
+      background: var(--surface);
+    }
 
     .remove-x {
       width: 24px;
@@ -673,24 +902,25 @@
       justify-content: center;
       font-size: 1rem;
       line-height: 1;
+      flex-shrink: 0;
     }
 
     .remove-x:hover { background: var(--danger-soft); color: var(--danger); }
 
     .selected-footer {
-      padding: 14px 18px;
+      padding: 13px 16px;
       border-top: 1px solid var(--border);
       background: var(--bg);
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 9px;
     }
 
     .form-error {
-      font-size: 0.8rem;
+      font-size: 0.79rem;
       color: var(--danger);
       background: var(--danger-soft);
-      border: 1px solid #fecaca;
+      border: 1px solid var(--danger-border);
       padding: 8px 10px;
       border-radius: var(--radius-sm);
       display: none;
@@ -698,11 +928,190 @@
 
     .form-error.show { display: block; }
 
+    /* Calendar Tab */
+    .cal-subhead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .cal-subhead h3 {
+      font-size: 0.96rem;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+
+    .cal-subhead span {
+      font-size: 0.79rem;
+      color: var(--text-muted);
+    }
+
+    .week-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .day-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+      transition: border-color 0.15s;
+    }
+
+    .day-card.today {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .day-card.has-warn {
+      border-color: #f59e0b;
+      background: #fffefb;
+    }
+
+    .day-name {
+      font-size: 0.75rem;
+      font-weight: 650;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .today-dot {
+      font-size: 0.62rem;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 1px 5px;
+      border-radius: 999px;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    .day-select {
+      font-size: 0.79rem;
+      padding: 6px 6px;
+    }
+
+    .day-muscles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 2px;
+    }
+
+    .muscle-pill {
+      font-size: 0.66rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      background: var(--surface-subtle);
+      padding: 2px 6px;
+      border-radius: 999px;
+    }
+
+    .rest-label {
+      font-size: 0.76rem;
+      color: #a1a1aa;
+      font-style: italic;
+    }
+
+    .diagnosis-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 28px;
+    }
+
+    .splits-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .split-card {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .split-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .split-title {
+      font-size: 0.9rem;
+      font-weight: 650;
+      line-height: 1.3;
+    }
+
+    .split-freq {
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .split-level {
+      font-size: 0.73rem;
+      color: var(--text-muted);
+    }
+
+    .split-desc {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      flex: 1;
+    }
+
+    .split-preview {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 3px;
+    }
+
+    .sp-dot {
+      text-align: center;
+      font-size: 0.65rem;
+      font-weight: 600;
+      padding: 4px 1px;
+      border-radius: 5px;
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+    }
+
+    .sp-dot.on {
+      background: var(--text);
+      color: #fff;
+    }
+
     /* Progress Tab */
     .progress-controls {
-      padding: 18px 20px;
+      padding: 16px 20px;
       margin-bottom: 16px;
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
     }
+
+    .progress-controls > div { flex: 1; min-width: 0; }
 
     .stats-grid {
       display: grid;
@@ -718,14 +1127,10 @@
       padding: 14px 16px;
     }
 
-    .stat-label {
-      font-size: 0.74rem;
-      color: var(--text-muted);
-      font-weight: 500;
-    }
+    .stat-label { font-size: 0.74rem; color: var(--text-muted); font-weight: 500; }
 
     .stat-value {
-      font-size: 1.25rem;
+      font-size: 1.24rem;
       font-weight: 650;
       letter-spacing: -0.02em;
       margin-top: 4px;
@@ -734,10 +1139,7 @@
     .stat-value.pos { color: var(--success); }
     .stat-value.neg { color: var(--danger); }
 
-    .chart-card {
-      padding: 20px;
-      margin-bottom: 16px;
-    }
+    .chart-card { padding: 20px; margin-bottom: 16px; }
 
     .chart-head {
       display: flex;
@@ -751,17 +1153,8 @@
     .chart-head h3 { font-size: 0.96rem; font-weight: 600; }
     .chart-head span { font-size: 0.78rem; color: var(--text-muted); }
 
-    .chart-wrap {
-      position: relative;
-      width: 100%;
-    }
-
-    .chart-svg {
-      display: block;
-      width: 100%;
-      height: auto;
-      overflow: visible;
-    }
+    .chart-wrap { position: relative; width: 100%; }
+    .chart-svg { display: block; width: 100%; height: auto; overflow: visible; }
 
     .chart-tooltip {
       position: absolute;
@@ -790,8 +1183,8 @@
       margin-top: 8px;
     }
 
-    /* History Table */
     .history-card { overflow: hidden; }
+
     .history-head {
       padding: 14px 20px;
       border-bottom: 1px solid var(--border);
@@ -802,12 +1195,12 @@
     .history-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
     }
 
     .history-table th {
       text-align: left;
-      font-size: 0.72rem;
+      font-size: 0.71rem;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.04em;
@@ -828,7 +1221,7 @@
 
     .delta-pill {
       display: inline-block;
-      font-size: 0.74rem;
+      font-size: 0.73rem;
       font-weight: 600;
       padding: 2px 8px;
       border-radius: 999px;
@@ -838,6 +1231,151 @@
     .delta-neg { background: var(--danger-soft); color: var(--danger); }
     .delta-neutral { background: var(--surface-subtle); color: var(--text-muted); }
 
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(24, 24, 27, 0.45);
+      backdrop-filter: blur(2px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 540px;
+      max-height: 92vh;
+      overflow-y: auto;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .modal-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-head h3 {
+      font-size: 1.05rem;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+
+    .modal-head p {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .modal-body {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .anim-stage {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 10px 8px;
+    }
+
+    .anim-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    .detail-block h4 {
+      font-size: 0.76rem;
+      font-weight: 650;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+
+    .detail-block p {
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+    }
+
+    .io-tabs {
+      display: inline-flex;
+      background: var(--surface-subtle);
+      padding: 3px;
+      border-radius: 9px;
+      gap: 2px;
+      align-self: flex-start;
+    }
+
+    .io-textarea {
+      width: 100%;
+      min-height: 220px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      line-height: 1.5;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+      resize: vertical;
+    }
+
+    .io-textarea:focus {
+      border-color: var(--accent);
+      background: var(--surface);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.83rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .radio-row {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    .radio-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     /* Toast */
     .toast {
       position: fixed;
@@ -846,7 +1384,7 @@
       transform: translateX(-50%) translateY(16px);
       background: var(--text);
       color: #fff;
-      font-size: 0.84rem;
+      font-size: 0.83rem;
       font-weight: 500;
       padding: 10px 18px;
       border-radius: 999px;
@@ -854,7 +1392,9 @@
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.18s, transform 0.18s;
-      z-index: 50;
+      z-index: 80;
+      max-width: 90vw;
+      text-align: center;
     }
 
     .toast.show {
@@ -863,25 +1403,30 @@
     }
 
     /* Responsive */
+    @media (max-width: 920px) {
+      .week-grid { grid-template-columns: repeat(4, 1fr); }
+      .splits-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
     @media (max-width: 780px) {
       .builder-grid { grid-template-columns: 1fr; }
+      .builder-meta-card { grid-template-columns: 1fr; }
       .selected-card { position: static; }
       .stats-grid { grid-template-columns: repeat(2, 1fr); }
     }
 
-    @media (max-width: 560px) {
-      .header-inner { padding: 12px 14px; }
-      .tabs { width: 100%; }
-      .tab-btn { flex: 1; justify-content: center; padding: 7px 8px; font-size: 0.8rem; }
+    @media (max-width: 600px) {
+      .header-inner { padding: 11px 14px; }
+      .header-right { width: 100%; }
+      .tabs { width: 100%; overflow-x: auto; }
+      .tab-btn { flex: 1; justify-content: center; padding: 7px 8px; font-size: 0.77rem; }
       .main { padding: 20px 14px 56px; }
-      .exercise-row { padding: 12px 16px; }
+      .week-grid { grid-template-columns: repeat(2, 1fr); }
+      .splits-grid { grid-template-columns: 1fr; }
+      .exercise-row { padding: 12px 15px; }
       .ex-controls { width: 100%; justify-content: flex-end; }
-      .history-table th, .history-table td { padding: 10px 14px; }
-      .chips {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        padding-bottom: 4px;
-      }
+      .history-table th, .history-table td { padding: 10px 12px; }
+      .chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
       .chip { flex-shrink: 0; }
     }
   </style>
@@ -893,29 +1438,40 @@
         <h1>Planejamento</h1>
         <span>Academia</span>
       </div>
-      <nav class="tabs" aria-label="Navegação principal">
-        <button class="tab-btn active" data-tab="workouts" onclick="switchTab('workouts')">
-          Meus Treinos <span class="tab-count" id="workoutsCount">0</span>
+      <div class="header-right">
+        <nav class="tabs" aria-label="Navegação principal">
+          <button class="tab-btn active" data-tab="workouts" onclick="switchTab('workouts')">
+            Treinos <span class="tab-count" id="workoutsCount">0</span>
+          </button>
+          <button class="tab-btn" data-tab="add" onclick="switchTab('add')">
+            Adicionar
+          </button>
+          <button class="tab-btn" data-tab="calendar" onclick="switchTab('calendar')">
+            Calendário
+          </button>
+          <button class="tab-btn" data-tab="progress" onclick="switchTab('progress')">
+            Evolução
+          </button>
+        </nav>
+        <button class="btn btn-sm" onclick="openIOModal('export')" title="Exportar ou importar treinos">
+          Backup
         </button>
-        <button class="tab-btn" data-tab="add" onclick="switchTab('add')">
-          Adicionar Treino
-        </button>
-        <button class="tab-btn" data-tab="progress" onclick="switchTab('progress')">
-          Evolução
-        </button>
-      </nav>
+      </div>
     </div>
   </header>
 
-  <main class="main">
+  <main class="main" id="mainRoot">
     <!-- ABA: MEUS TREINOS -->
     <section id="panel-workouts" class="panel active">
       <div class="section-head">
         <div>
           <h2>Meus treinos</h2>
-          <p>Altere a carga de qualquer exercício e salve para registrar automaticamente no gráfico.</p>
+          <p>Ajuste cargas, adicione observações e clique em <strong>?</strong> para ver a execução de cada exercício.</p>
         </div>
-        <button class="btn btn-primary" onclick="startNewWorkout()">+ Novo treino</button>
+        <div class="btn-row">
+          <button class="btn" onclick="openIOModal('import')">Importar</button>
+          <button class="btn btn-primary" onclick="startNewWorkout()">+ Novo treino</button>
+        </div>
       </div>
       <div id="workoutsContainer"></div>
     </section>
@@ -925,24 +1481,36 @@
       <div class="section-head">
         <div>
           <h2 id="builderTitle">Adicionar treino</h2>
-          <p>Dê um nome, filtre os exercícios por categoria e defina a carga inicial.</p>
+          <p>Escolha o nome, filtre os exercícios por categoria, adicione observações e confira avisos de área repetida.</p>
         </div>
       </div>
 
       <div id="editingBanner" class="builder-banner" style="display:none;">
-        <span>Editando um treino existente. As alterações de carga também serão salvas no histórico.</span>
+        <span>Editando um treino existente. Alterações de carga também ficam registradas no gráfico.</span>
         <button class="btn btn-sm" onclick="cancelEdit()">Cancelar</button>
       </div>
 
-      <div class="card builder-name-card">
-        <label class="label" for="workoutNameInput">Nome do treino</label>
-        <input
-          type="text"
-          id="workoutNameInput"
-          class="input"
-          placeholder="Ex.: Treino A — Peito e Tríceps, Inferiores, Full Body..."
-          maxlength="80"
-        >
+      <div class="card builder-meta-card">
+        <div>
+          <label class="label" for="workoutNameInput">Nome do treino</label>
+          <input
+            type="text"
+            id="workoutNameInput"
+            class="input"
+            placeholder="Ex.: Treino A - Peito e Tríceps"
+            maxlength="80"
+          >
+        </div>
+        <div>
+          <label class="label" for="workoutNotesInput">Observação geral do treino (opcional)</label>
+          <input
+            type="text"
+            id="workoutNotesInput"
+            class="input"
+            placeholder="Ex.: Descanso de 90s · aquecer ombros antes"
+            maxlength="240"
+          >
+        </div>
       </div>
 
       <div class="builder-grid">
@@ -953,7 +1521,7 @@
                 <circle cx="11" cy="11" r="7"></circle>
                 <path d="m20 20-3.5-3.5"></path>
               </svg>
-              <input type="text" id="exerciseSearch" class="input" placeholder="Buscar exercício...">
+              <input type="text" id="exerciseSearch" class="input" placeholder="Buscar exercício ou área...">
             </div>
             <div id="categoryChips" class="chips"></div>
           </div>
@@ -965,6 +1533,7 @@
             <h3>Selecionados (<span id="selectedCount">0</span>)</h3>
             <button class="btn btn-ghost btn-sm" id="clearSelectedBtn" onclick="clearSelected()" style="display:none;">Limpar</button>
           </div>
+          <div id="overlapPanel"></div>
           <div id="selectedList" class="selected-list"></div>
           <div class="selected-footer">
             <div id="formError" class="form-error"></div>
@@ -976,185 +1545,181 @@
       </div>
     </section>
 
+    <!-- ABA: CALENDÁRIO -->
+    <section id="panel-calendar" class="panel">
+      <div class="section-head">
+        <div>
+          <h2>Calendário semanal</h2>
+          <p>Distribua seus treinos manualmente ou aplique uma divisão comum com avisos automáticos de descanso.</p>
+        </div>
+        <div class="btn-row">
+          <button class="btn" onclick="clearSchedule()">Limpar semana</button>
+          <button class="btn btn-primary" onclick="autoOrganizeSchedule()">Organizar automaticamente</button>
+        </div>
+      </div>
+
+      <div class="cal-subhead">
+        <h3>Sua semana</h3>
+        <span>Dia atual destacado em azul</span>
+      </div>
+      <div id="weekGrid" class="week-grid"></div>
+
+      <div class="cal-subhead">
+        <h3>Análise da divisão</h3>
+        <span>Avalia recuperação entre dias seguidos</span>
+      </div>
+      <div id="diagnosisBox" class="diagnosis-stack"></div>
+
+      <div class="cal-subhead">
+        <h3>Modelos de divisão comuns</h3>
+        <span>Toque em aplicar para preencher a semana com seus treinos</span>
+      </div>
+      <div id="splitsGrid" class="splits-grid"></div>
+    </section>
+
     <!-- ABA: EVOLUÇÃO -->
     <section id="panel-progress" class="panel">
       <div class="section-head">
         <div>
           <h2>Evolução de carga</h2>
-          <p>Cada vez que você altera a carga de um exercício, o momento exato fica registrado.</p>
+          <p>Toda mudança de carga fica salva com data e hora exatas.</p>
         </div>
       </div>
 
       <div class="card progress-controls">
-        <label class="label" for="progressSelect">Exercício</label>
-        <select id="progressSelect" class="select"></select>
+        <div>
+          <label class="label" for="progressSelect">Exercício</label>
+          <select id="progressSelect" class="select"></select>
+        </div>
+        <button class="btn" onclick="openSelectedProgressHelp()" title="Ver animação e dicas deste exercício">? Como fazer</button>
       </div>
 
       <div id="progressContent"></div>
     </section>
   </main>
 
+  <!-- MODAL: COMO EXECUTAR (?) -->
+  <div id="helpModalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h3 id="helpModalTitle">Exercício</h3>
+          <p id="helpModalMeta"></p>
+        </div>
+        <button class="remove-x" onclick="closeHelpModal()" aria-label="Fechar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="anim-stage">
+          <div id="helpAnimContainer"></div>
+          <div class="anim-controls">
+            <button class="btn btn-sm" id="animToggleBtn" onclick="toggleAnim()">Pausar</button>
+            <button class="btn btn-sm" data-speed="0.5" onclick="setAnimSpeed(0.5)">0.5x</button>
+            <button class="btn btn-sm btn-primary" data-speed="1" onclick="setAnimSpeed(1)">1x</button>
+            <button class="btn btn-sm" data-speed="1.5" onclick="setAnimSpeed(1.5)">1.5x</button>
+          </div>
+        </div>
+
+        <div class="detail-block">
+          <h4>Músculos envolvidos</h4>
+          <div id="helpMuscles" class="day-muscles"></div>
+        </div>
+
+        <div class="detail-block">
+          <h4>Como executar</h4>
+          <p id="helpTip"></p>
+        </div>
+
+        <div class="detail-block">
+          <h4>Erro comum a evitar</h4>
+          <p id="helpError"></p>
+        </div>
+
+        <div class="btn-row" style="justify-content: space-between; align-items: center; padding-top: 4px;">
+          <a id="helpVideoLink" class="btn btn-accent" href="#" target="_blank" rel="noopener noreferrer">
+            Ver vídeo no YouTube ↗
+          </a>
+          <button class="btn" onclick="closeHelpModal()">Fechar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EXPORTAR / IMPORTAR -->
+  <div id="ioModalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ioModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h3 id="ioModalTitle">Exportar / Importar</h3>
+          <p>Formato de texto simples e legível — fácil de salvar, editar ou mandar no WhatsApp.</p>
+        </div>
+        <button class="remove-x" onclick="closeIOModal()" aria-label="Fechar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="io-tabs">
+          <button class="tab-btn active" id="ioTabExport" onclick="switchIOMode('export')">Exportar</button>
+          <button class="tab-btn" id="ioTabImport" onclick="switchIOMode('import')">Importar</button>
+        </div>
+
+        <div id="ioExportView" style="display:flex; flex-direction:column; gap:12px;">
+          <label class="checkbox-row">
+            <input type="checkbox" id="exportIncludeHistory" checked onchange="refreshExportPreview()">
+            <span>Incluir histórico de datas das cargas (para manter o gráfico)</span>
+          </label>
+          <textarea id="exportTextarea" class="io-textarea" readonly></textarea>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="downloadExportFile()">Baixar arquivo (.txt)</button>
+            <button class="btn" onclick="copyExportText()">Copiar texto</button>
+          </div>
+        </div>
+
+        <div id="ioImportView" style="display:none; flex-direction:column; gap:12px;">
+          <div class="btn-row" style="align-items:center;">
+            <label class="btn" style="cursor:pointer;">
+              Escolher arquivo .txt
+              <input type="file" id="importFileInput" accept=".txt,.md,text/plain" style="display:none;" onchange="handleImportFile(event)">
+            </label>
+            <span style="font-size:0.78rem; color:var(--text-muted);">ou cole o texto abaixo</span>
+          </div>
+          <textarea id="importTextarea" class="io-textarea" placeholder="[TREINO] Treino A - Peito e Tríceps&#10;Obs: Descanso de 90s&#10;- Supino reto com barra | 60 kg | Barra até o meio do peito&#10;- Tríceps corda na polia | 25 kg"></textarea>
+          <div class="radio-row">
+            <label><input type="radio" name="importMode" value="merge" checked> Mesclar com meus treinos atuais</label>
+            <label><input type="radio" name="importMode" value="replace"> Substituir tudo</label>
+          </div>
+          <div id="importFeedback" class="alert-box" style="display:none;"></div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="runImport()">Importar treinos</button>
+            <button class="btn" onclick="closeIOModal()">Fechar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <script src="exercicios.js"></script>
   <script>
     const STORAGE_KEY = 'planejamento_academia_v1';
+    const DAYS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+    const DAYS_SHORT = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+    const MAJOR_PRIMARY = new Set(['Peito', 'Costas', 'Ombros', 'Quadríceps', 'Posterior', 'Glúteos', 'Bíceps', 'Tríceps']);
+    const HINGE_IDS = new Set(['stiff', 'rdl', 'terra-convencional', 'good-morning']);
 
-    const CATEGORIES = [
-      'Peito',
-      'Costas',
-      'Ombros',
-      'Bíceps',
-      'Tríceps',
-      'Antebraço',
-      'Quadríceps',
-      'Posterior de Coxa',
-      'Glúteos',
-      'Adutores',
-      'Panturrilha',
-      'Abdômen e Core',
-      'Cardio'
-    ];
+    // Guard caso exercicios.js não tenha carregado
+    if (!window.GYM_EXERCISES || !window.GYM_CATEGORIES || !window.GYM_SPLITS) {
+      document.getElementById('mainRoot').innerHTML = `
+        <div class="alert-box alert-danger" style="padding:20px;">
+          <strong>Arquivo <code>exercicios.js</code> não encontrado.</strong><br>
+          Confirme no seu repositório do GitHub se existe o arquivo <code>exercicios.js</code> (tudo minúsculo) na raiz da branch <code>main</code>, ao lado do <code>index.html</code>, e recarregue a página.
+        </div>
+      `;
+      throw new Error('exercicios.js não carregado.');
+    }
 
-    const EXERCISES = [
-      // Peito
-      { id: 'supino-reto-barra', name: 'Supino reto com barra', category: 'Peito' },
-      { id: 'supino-reto-halteres', name: 'Supino reto com halteres', category: 'Peito' },
-      { id: 'supino-inclinado-barra', name: 'Supino inclinado com barra', category: 'Peito' },
-      { id: 'supino-inclinado-halteres', name: 'Supino inclinado com halteres', category: 'Peito' },
-      { id: 'supino-declinado-barra', name: 'Supino declinado com barra', category: 'Peito' },
-      { id: 'supino-maquina', name: 'Supino na máquina (Chest Press)', category: 'Peito' },
-      { id: 'crucifixo-reto-halteres', name: 'Crucifixo reto com halteres', category: 'Peito' },
-      { id: 'crucifixo-inclinado-halteres', name: 'Crucifixo inclinado com halteres', category: 'Peito' },
-      { id: 'voador-peck-deck', name: 'Voador / Peck Deck', category: 'Peito' },
-      { id: 'crossover-polia-alta', name: 'Crossover polia alta', category: 'Peito' },
-      { id: 'crossover-polia-media', name: 'Crossover polia média', category: 'Peito' },
-      { id: 'crossover-polia-baixa', name: 'Crossover polia baixa', category: 'Peito' },
-      { id: 'flexao-braco', name: 'Flexão de braço', category: 'Peito' },
-      { id: 'paralelas-peito', name: 'Paralelas (foco peito)', category: 'Peito' },
-
-      // Costas
-      { id: 'puxada-frontal-aberta', name: 'Puxada frontal aberta', category: 'Costas' },
-      { id: 'puxada-frontal-fechada', name: 'Puxada frontal fechada / neutra', category: 'Costas' },
-      { id: 'puxada-triangulo', name: 'Puxada triângulo', category: 'Costas' },
-      { id: 'barra-fixa-pronada', name: 'Barra fixa pronada', category: 'Costas' },
-      { id: 'barra-fixa-supinada', name: 'Barra fixa supinada', category: 'Costas' },
-      { id: 'remada-curvada-barra', name: 'Remada curvada com barra', category: 'Costas' },
-      { id: 'remada-curvada-supinada', name: 'Remada curvada supinada', category: 'Costas' },
-      { id: 'remada-unilateral-serrote', name: 'Remada unilateral (Serrote)', category: 'Costas' },
-      { id: 'remada-baixa-triangulo', name: 'Remada baixa no cabo (triângulo)', category: 'Costas' },
-      { id: 'remada-cavalinho', name: 'Remada cavalinho (barra T)', category: 'Costas' },
-      { id: 'remada-maquina', name: 'Remada na máquina articulada', category: 'Costas' },
-      { id: 'remada-alta-cabo', name: 'Remada alta no cabo', category: 'Costas' },
-      { id: 'pulldown-corda', name: 'Pulldown com corda / braço reto', category: 'Costas' },
-      { id: 'pullover-halter', name: 'Pullover com halter', category: 'Costas' },
-      { id: 'hiperextensao-lombar', name: 'Hiperextensão lombar (Banco Romano)', category: 'Costas' },
-
-      // Ombros
-      { id: 'desenvolvimento-halteres', name: 'Desenvolvimento com halteres', category: 'Ombros' },
-      { id: 'desenvolvimento-barra', name: 'Desenvolvimento com barra (Militar)', category: 'Ombros' },
-      { id: 'desenvolvimento-maquina', name: 'Desenvolvimento na máquina', category: 'Ombros' },
-      { id: 'desenvolvimento-arnold', name: 'Desenvolvimento Arnold', category: 'Ombros' },
-      { id: 'elevacao-lateral-halteres', name: 'Elevação lateral com halteres', category: 'Ombros' },
-      { id: 'elevacao-lateral-polia', name: 'Elevação lateral na polia', category: 'Ombros' },
-      { id: 'elevacao-lateral-maquina', name: 'Elevação lateral na máquina', category: 'Ombros' },
-      { id: 'elevacao-frontal-halteres', name: 'Elevação frontal com halteres / anilha', category: 'Ombros' },
-      { id: 'elevacao-frontal-polia', name: 'Elevação frontal na polia', category: 'Ombros' },
-      { id: 'crucifixo-inverso', name: 'Crucifixo inverso (halteres / máquina)', category: 'Ombros' },
-      { id: 'face-pull', name: 'Face Pull na polia alta', category: 'Ombros' },
-      { id: 'encolhimento-ombros', name: 'Encolhimento de ombros (halteres / barra)', category: 'Ombros' },
-
-      // Bíceps
-      { id: 'rosca-direta-barra-reta', name: 'Rosca direta com barra reta', category: 'Bíceps' },
-      { id: 'rosca-direta-barra-w', name: 'Rosca direta com barra W', category: 'Bíceps' },
-      { id: 'rosca-alternada-halteres', name: 'Rosca alternada com halteres', category: 'Bíceps' },
-      { id: 'rosca-martelo-halteres', name: 'Rosca martelo com halteres', category: 'Bíceps' },
-      { id: 'rosca-martelo-corda', name: 'Rosca martelo na polia (corda)', category: 'Bíceps' },
-      { id: 'rosca-concentrada', name: 'Rosca concentrada', category: 'Bíceps' },
-      { id: 'rosca-scott', name: 'Rosca Scott (barra W / máquina)', category: 'Bíceps' },
-      { id: 'rosca-inclinada-halteres', name: 'Rosca inclinada no banco com halteres', category: 'Bíceps' },
-      { id: 'rosca-direta-polia', name: 'Rosca direta na polia baixa', category: 'Bíceps' },
-      { id: 'rosca-spider', name: 'Rosca Spider', category: 'Bíceps' },
-
-      // Tríceps
-      { id: 'triceps-corda', name: 'Tríceps corda na polia', category: 'Tríceps' },
-      { id: 'triceps-barra-reta', name: 'Tríceps barra reta na polia', category: 'Tríceps' },
-      { id: 'triceps-barra-v', name: 'Tríceps barra V na polia', category: 'Tríceps' },
-      { id: 'triceps-testa', name: 'Tríceps testa (barra W / halteres)', category: 'Tríceps' },
-      { id: 'triceps-frances-halter', name: 'Tríceps francês com halter', category: 'Tríceps' },
-      { id: 'triceps-frances-polia', name: 'Tríceps francês na polia', category: 'Tríceps' },
-      { id: 'triceps-coice', name: 'Tríceps coice (halter / polia)', category: 'Tríceps' },
-      { id: 'mergulho-banco', name: 'Mergulho no banco', category: 'Tríceps' },
-      { id: 'paralelas-triceps', name: 'Paralelas (foco tríceps)', category: 'Tríceps' },
-      { id: 'supino-fechado', name: 'Supino fechado', category: 'Tríceps' },
-
-      // Antebraço
-      { id: 'rosca-punho', name: 'Rosca punho (barra / halteres)', category: 'Antebraço' },
-      { id: 'rosca-punho-inversa', name: 'Rosca punho inversa', category: 'Antebraço' },
-      { id: 'rosca-inversa-barra', name: 'Rosca inversa com barra', category: 'Antebraço' },
-      { id: 'farmers-walk', name: 'Caminhada do fazendeiro (Farmer’s Walk)', category: 'Antebraço' },
-      { id: 'pegada-estatica', name: 'Pegada estática / Rolo de punho', category: 'Antebraço' },
-
-      // Quadríceps
-      { id: 'agachamento-livre', name: 'Agachamento livre com barra', category: 'Quadríceps' },
-      { id: 'agachamento-smith', name: 'Agachamento no Smith', category: 'Quadríceps' },
-      { id: 'agachamento-hack', name: 'Agachamento Hack (Hack Machine)', category: 'Quadríceps' },
-      { id: 'agachamento-bulgaro', name: 'Agachamento Búlgaro', category: 'Quadríceps' },
-      { id: 'agachamento-goblet', name: 'Agachamento Goblet com halter', category: 'Quadríceps' },
-      { id: 'leg-press-45', name: 'Leg Press 45°', category: 'Quadríceps' },
-      { id: 'leg-press-horizontal', name: 'Leg Press horizontal', category: 'Quadríceps' },
-      { id: 'cadeira-extensora', name: 'Cadeira extensora', category: 'Quadríceps' },
-      { id: 'afundo-passada', name: 'Afundo / Passada com halteres', category: 'Quadríceps' },
-      { id: 'avanco-smith', name: 'Avanço no Smith', category: 'Quadríceps' },
-      { id: 'sissy-squat', name: 'Sissy Squat', category: 'Quadríceps' },
-
-      // Posterior de Coxa
-      { id: 'mesa-flexora', name: 'Mesa flexora', category: 'Posterior de Coxa' },
-      { id: 'cadeira-flexora', name: 'Cadeira flexora', category: 'Posterior de Coxa' },
-      { id: 'flexora-em-pe', name: 'Flexora em pé unilateral', category: 'Posterior de Coxa' },
-      { id: 'stiff', name: 'Stiff com barra / halteres', category: 'Posterior de Coxa' },
-      { id: 'rdl', name: 'Levantamento terra romeno (RDL)', category: 'Posterior de Coxa' },
-      { id: 'terra-convencional', name: 'Levantamento terra convencional', category: 'Posterior de Coxa' },
-      { id: 'good-morning', name: 'Good Morning', category: 'Posterior de Coxa' },
-
-      // Glúteos
-      { id: 'elevacao-pelvica-barra', name: 'Elevação pélvica (Hip Thrust) com barra', category: 'Glúteos' },
-      { id: 'elevacao-pelvica-maquina', name: 'Elevação pélvica na máquina', category: 'Glúteos' },
-      { id: 'cadeira-abdutora', name: 'Cadeira abdutora', category: 'Glúteos' },
-      { id: 'gluteo-polia', name: 'Glúteo na polia (extensão / coice)', category: 'Glúteos' },
-      { id: 'gluteo-maquina', name: 'Coice na máquina (Glute Kickback)', category: 'Glúteos' },
-      { id: 'step-up', name: 'Step-up no banco com halteres', category: 'Glúteos' },
-      { id: 'agachamento-sumo', name: 'Agachamento sumô', category: 'Glúteos' },
-
-      // Adutores
-      { id: 'cadeira-adutora', name: 'Cadeira adutora', category: 'Adutores' },
-      { id: 'aducao-polia', name: 'Adução de quadril na polia', category: 'Adutores' },
-
-      // Panturrilha
-      { id: 'panturrilha-em-pe', name: 'Panturrilha em pé na máquina', category: 'Panturrilha' },
-      { id: 'panturrilha-sentado', name: 'Panturrilha sentado (Sóleo)', category: 'Panturrilha' },
-      { id: 'panturrilha-leg-press', name: 'Panturrilha no Leg Press 45°', category: 'Panturrilha' },
-      { id: 'panturrilha-smith', name: 'Panturrilha no Smith / unilateral', category: 'Panturrilha' },
-
-      // Abdômen e Core
-      { id: 'abdominal-supra', name: 'Abdominal supra (chão / colchonete)', category: 'Abdômen e Core' },
-      { id: 'abdominal-polia', name: 'Abdominal na polia (Crunch)', category: 'Abdômen e Core' },
-      { id: 'abdominal-maquina', name: 'Abdominal na máquina', category: 'Abdômen e Core' },
-      { id: 'abdominal-infra', name: 'Abdominal infra / elevação de pernas', category: 'Abdômen e Core' },
-      { id: 'abdominal-bicicleta', name: 'Abdominal bicicleta / oblíquo', category: 'Abdômen e Core' },
-      { id: 'prancha-isometrica', name: 'Prancha isométrica', category: 'Abdômen e Core' },
-      { id: 'prancha-lateral', name: 'Prancha lateral', category: 'Abdômen e Core' },
-      { id: 'roda-abdominal', name: 'Roda abdominal (Ab Wheel)', category: 'Abdômen e Core' },
-      { id: 'russian-twist', name: 'Russian Twist (Giro russo)', category: 'Abdômen e Core' },
-
-      // Cardio
-      { id: 'esteira', name: 'Esteira (caminhada / corrida)', category: 'Cardio' },
-      { id: 'bicicleta-ergometrica', name: 'Bicicleta ergométrica', category: 'Cardio' },
-      { id: 'eliptico', name: 'Elíptico / Transport', category: 'Cardio' },
-      { id: 'escada', name: 'Escada (StairMaster)', category: 'Cardio' },
-      { id: 'remo-ergometrico', name: 'Remo ergométrico', category: 'Cardio' },
-      { id: 'pular-corda', name: 'Pular corda', category: 'Cardio' }
-    ];
-
+    const CATEGORIES = window.GYM_CATEGORIES;
+    const EXERCISES = window.GYM_EXERCISES;
+    const DUP_META = window.GYM_DUP_META || {};
+    const SPLITS = window.GYM_SPLITS;
     const EXERCISE_MAP = new Map(EXERCISES.map((ex) => [ex.id, ex]));
 
     let state = loadState();
@@ -1162,27 +1727,49 @@
     let confirmDeleteWorkoutId = null;
     let confirmDeleteTimer = null;
     let selectedProgressId = '';
+    let editingWorkoutNoteId = null;
+    let editingExNoteKey = null; // `${workoutId}::${exId}`
+    let activeAnimCtrl = null;
+    let activeAnimSpeed = 1;
+    let chartPointsCache = [];
     let toastTimer = null;
 
     let draft = {
       editingId: null,
       name: '',
+      notes: '',
       category: 'Todos',
       search: '',
-      selected: new Map() // exId -> string value for load input
+      selected: new Map() // exId -> { load: string, note: string }
     };
 
     function loadState() {
+      const fallback = { workouts: [], history: {}, schedule: [null, null, null, null, null, null, null] };
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return { workouts: [], history: {} };
+        if (!raw) return fallback;
         const parsed = JSON.parse(raw);
-        return {
-          workouts: Array.isArray(parsed.workouts) ? parsed.workouts : [],
-          history: parsed.history && typeof parsed.history === 'object' ? parsed.history : {}
-        };
+        const workouts = Array.isArray(parsed.workouts)
+          ? parsed.workouts.map((w) => ({
+              id: w.id || uid('w'),
+              name: String(w.name || 'Treino'),
+              notes: typeof w.notes === 'string' ? w.notes : '',
+              exercises: Array.isArray(w.exercises) ? w.exercises.filter((id) => EXERCISE_MAP.has(id)) : [],
+              exerciseNotes: w.exerciseNotes && typeof w.exerciseNotes === 'object' ? { ...w.exerciseNotes } : {},
+              createdAt: w.createdAt || Date.now(),
+              updatedAt: w.updatedAt || Date.now()
+            }))
+          : [];
+        const history = parsed.history && typeof parsed.history === 'object' ? parsed.history : {};
+        const rawSched = Array.isArray(parsed.schedule) ? parsed.schedule : [];
+        const validIds = new Set(workouts.map((w) => w.id));
+        const schedule = Array.from({ length: 7 }, (_, i) => {
+          const val = rawSched[i];
+          return val && validIds.has(val) ? val : null;
+        });
+        return { workouts, history, schedule };
       } catch {
-        return { workouts: [], history: {} };
+        return fallback;
       }
     }
 
@@ -1207,9 +1794,18 @@
         .replace(/'/g, '&#39;');
     }
 
+    function normalize(str) {
+      return String(str || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
     function parseWeight(raw) {
       if (raw === null || raw === undefined) return null;
-      const cleaned = String(raw).trim().replace(',', '.');
+      const cleaned = String(raw).trim().replace(/kg/gi, '').trim().replace(',', '.');
       if (cleaned === '') return null;
       const num = Number(cleaned);
       if (!Number.isFinite(num) || num < 0) return NaN;
@@ -1217,7 +1813,7 @@
     }
 
     function formatWeight(num) {
-      return num.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+      return Number(num).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
     }
 
     function formatDateTime(ts) {
@@ -1228,13 +1824,22 @@
     }
 
     function formatShortDate(ts) {
-      const d = new Date(ts);
-      return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+      return new Date(ts).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
     }
 
     function formatShortTime(ts) {
-      const d = new Date(ts);
-      return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      return new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function catToMuscle(cat) {
+      if (cat === 'Posterior de Coxa') return 'Posterior';
+      if (cat === 'Abdômen e Core') return 'Core';
+      return cat;
+    }
+
+    function getTodayMondayIndex() {
+      const day = new Date().getDay(); // 0=Dom, 1=Seg...
+      return day === 0 ? 6 : day - 1;
     }
 
     function getHistory(exId) {
@@ -1252,12 +1857,29 @@
       const last = hist.length ? hist[hist.length - 1] : null;
       if (last && last.weight === weight) return false;
       if (!state.history[exId]) state.history[exId] = [];
-      state.history[exId].push({
-        id: uid('h'),
-        weight,
-        timestamp: Date.now()
-      });
+      state.history[exId].push({ id: uid('h'), weight, timestamp: Date.now() });
       return true;
+    }
+
+    function getOverlaps(exIds) {
+      const groups = new Map();
+      exIds.forEach((id) => {
+        const ex = EXERCISE_MAP.get(id);
+        if (!ex || !ex.dupGroup) return;
+        if (!groups.has(ex.dupGroup)) groups.set(ex.dupGroup, []);
+        groups.get(ex.dupGroup).push(ex);
+      });
+      const overlaps = [];
+      groups.forEach((list, groupKey) => {
+        if (list.length >= 2) {
+          const meta = DUP_META[groupKey] || {
+            label: list[0].subArea || list[0].category,
+            suggestion: 'Avalie se vale manter apenas um deles ou variar o ângulo.'
+          };
+          overlaps.push({ groupKey, label: meta.label, suggestion: meta.suggestion, exercises: list });
+        }
+      });
+      return overlaps;
     }
 
     function showToast(msg) {
@@ -1265,7 +1887,7 @@
       el.textContent = msg;
       el.classList.add('show');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
     }
 
     function updateHeaderCount() {
@@ -1274,7 +1896,7 @@
 
     function switchTab(tab) {
       activeTab = tab;
-      document.querySelectorAll('.tab-btn').forEach((btn) => {
+      document.querySelectorAll('.tabs .tab-btn').forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.tab === tab);
       });
       document.querySelectorAll('.panel').forEach((panel) => {
@@ -1283,6 +1905,7 @@
 
       if (tab === 'workouts') renderWorkouts();
       if (tab === 'add') renderBuilder();
+      if (tab === 'calendar') renderCalendar();
       if (tab === 'progress') renderProgress();
     }
 
@@ -1295,8 +1918,11 @@
         container.innerHTML = `
           <div class="empty">
             <h3>Nenhum treino cadastrado ainda</h3>
-            <p>Crie seu primeiro treino escolhendo os exercícios por categoria e registrando suas cargas.</p>
-            <button class="btn btn-primary" onclick="startNewWorkout()">Adicionar primeiro treino</button>
+            <p>Monte seu primeiro treino filtrando exercícios por categoria ou importe um arquivo de texto pronto.</p>
+            <div class="btn-row" style="justify-content:center;">
+              <button class="btn btn-primary" onclick="startNewWorkout()">Adicionar primeiro treino</button>
+              <button class="btn" onclick="openIOModal('import')">Importar .txt</button>
+            </div>
           </div>
         `;
         return;
@@ -1304,58 +1930,126 @@
 
       container.innerHTML = `<div class="workouts-stack">${state.workouts.map((w) => {
         const isConfirming = confirmDeleteWorkoutId === w.id;
+        const overlaps = getOverlaps(w.exercises);
+        const dupIds = new Set();
+        overlaps.forEach((o) => o.exercises.forEach((ex) => dupIds.add(ex.id)));
+
+        const isEditingWNote = editingWorkoutNoteId === w.id;
+        let wNoteHtml = '';
+        if (isEditingWNote) {
+          wNoteHtml = `
+            <div class="workout-note-editor">
+              <textarea id="wnote-${w.id}" class="textarea" placeholder="Observação geral para este treino...">${escapeHtml(w.notes || '')}</textarea>
+              <div class="btn-row">
+                <button class="btn btn-sm btn-primary" onclick="saveWorkoutNote('${w.id}')">Salvar observação</button>
+                <button class="btn btn-sm" onclick="editingWorkoutNoteId=null; renderWorkouts();">Cancelar</button>
+              </div>
+            </div>
+          `;
+        } else if (w.notes) {
+          wNoteHtml = `<div class="workout-note-view">${escapeHtml(w.notes)}</div>`;
+        }
+
+        const overlapHtml = overlaps.length ? `
+          <details class="workout-overlap-bar">
+            <summary>⚠ ${overlaps.length} ${overlaps.length === 1 ? 'área repetida' : 'áreas repetidas'} neste treino — ver detalhes</summary>
+            <ul>
+              ${overlaps.map((o) => `<li><strong>${escapeHtml(o.label)}:</strong> ${o.exercises.map((e) => escapeHtml(e.name)).join(' + ')}. ${escapeHtml(o.suggestion)}</li>`).join('')}
+            </ul>
+          </details>
+        ` : '';
+
         const rows = w.exercises.map((exId) => {
           const ex = EXERCISE_MAP.get(exId);
           if (!ex) return '';
           const latest = getLatestEntry(exId);
           const inputVal = latest ? formatWeight(latest.weight) : '';
           const rawSaved = latest ? String(latest.weight) : '';
+          const exNote = (w.exerciseNotes && w.exerciseNotes[exId]) || '';
+          const noteKey = `${w.id}::${exId}`;
+          const isEditingNote = editingExNoteKey === noteKey;
           const subText = latest
             ? `Atualizado em ${formatDateTime(latest.timestamp)}`
             : 'Nenhuma carga registrada ainda';
 
+          let noteSection = '';
+          if (isEditingNote) {
+            noteSection = `
+              <div class="ex-note-editor">
+                <input
+                  type="text"
+                  id="enote-${w.id}-${exId}"
+                  class="input"
+                  value="${escapeHtml(exNote)}"
+                  placeholder="Ex.: banco no furo 3, fazer sem balançar..."
+                  onkeydown="if(event.key==='Enter') saveExerciseNote('${w.id}', '${exId}'); if(event.key==='Escape'){ editingExNoteKey=null; renderWorkouts(); }"
+                >
+                <button class="btn btn-sm btn-primary" onclick="saveExerciseNote('${w.id}', '${exId}')">Salvar</button>
+                <button class="btn btn-sm" onclick="editingExNoteKey=null; renderWorkouts();">Cancelar</button>
+              </div>
+            `;
+          } else if (exNote) {
+            noteSection = `<div class="ex-note-line">${escapeHtml(exNote)}</div>`;
+          }
+
           return `
             <div class="exercise-row">
-              <div class="ex-info">
-                <div class="ex-name">
-                  <span>${escapeHtml(ex.name)}</span>
-                  <span class="tag">${escapeHtml(ex.category)}</span>
+              <div class="exercise-row-main">
+                <div class="ex-info">
+                  <div class="ex-name">
+                    <span>${escapeHtml(ex.name)}</span>
+                    <button type="button" class="help-btn" title="Como executar" aria-label="Como executar ${escapeHtml(ex.name)}" onclick="openHelpModal('${exId}')">?</button>
+                    <span class="tag">${escapeHtml(ex.category)}</span>
+                    ${dupIds.has(exId) ? `<span class="tag tag-warn">área repetida</span>` : ''}
+                  </div>
+                  <div class="ex-sub">${escapeHtml(subText)}</div>
                 </div>
-                <div class="ex-sub" id="sub-${w.id}-${exId}">${escapeHtml(subText)}</div>
-              </div>
-              <div class="ex-controls">
-                <div class="weight-group">
-                  <input
-                    type="text"
-                    inputmode="decimal"
-                    class="weight-input"
-                    id="load-${w.id}-${exId}"
-                    data-saved="${escapeHtml(rawSaved)}"
-                    value="${escapeHtml(inputVal)}"
-                    placeholder="0"
-                    aria-label="Carga de ${escapeHtml(ex.name)} em kg"
-                    oninput="handleInlineLoadInput('${w.id}', '${exId}')"
-                    onkeydown="if(event.key==='Enter') saveInlineLoad('${w.id}', '${exId}')"
+                <div class="ex-controls">
+                  <div class="weight-group">
+                    <input
+                      type="text"
+                      inputmode="decimal"
+                      class="weight-input"
+                      id="load-${w.id}-${exId}"
+                      data-saved="${escapeHtml(rawSaved)}"
+                      value="${escapeHtml(inputVal)}"
+                      placeholder="0"
+                      aria-label="Carga de ${escapeHtml(ex.name)} em kg"
+                      oninput="handleInlineLoadInput('${w.id}', '${exId}')"
+                      onkeydown="if(event.key==='Enter') saveInlineLoad('${w.id}', '${exId}')"
+                    >
+                    <span class="weight-unit">kg</span>
+                  </div>
+                  <button
+                    class="save-load-btn"
+                    id="savebtn-${w.id}-${exId}"
+                    onclick="saveInlineLoad('${w.id}', '${exId}')"
+                  >Salvar</button>
+                  <button
+                    class="icon-btn"
+                    title="${exNote ? 'Editar observação' : 'Adicionar observação'}"
+                    aria-label="Observação de ${escapeHtml(ex.name)}"
+                    onclick="toggleExerciseNoteEditor('${w.id}', '${exId}')"
                   >
-                  <span class="weight-unit">kg</span>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 20h9"></path>
+                      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+                    </svg>
+                  </button>
+                  <button
+                    class="icon-btn"
+                    title="Ver gráfico de evolução"
+                    aria-label="Ver evolução de ${escapeHtml(ex.name)}"
+                    onclick="openExerciseProgress('${exId}')"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M3 3v18h18"></path>
+                      <path d="m7 15 4-4 4 3 5-6"></path>
+                    </svg>
+                  </button>
                 </div>
-                <button
-                  class="save-load-btn"
-                  id="savebtn-${w.id}-${exId}"
-                  onclick="saveInlineLoad('${w.id}', '${exId}')"
-                >Salvar</button>
-                <button
-                  class="icon-btn"
-                  title="Ver gráfico de evolução"
-                  aria-label="Ver evolução de ${escapeHtml(ex.name)}"
-                  onclick="openExerciseProgress('${exId}')"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M3 3v18h18"></path>
-                    <path d="m7 15 4-4 4 3 5-6"></path>
-                  </svg>
-                </button>
               </div>
+              ${noteSection}
             </div>
           `;
         }).join('');
@@ -1368,6 +2062,7 @@
                 <div class="workout-meta">${w.exercises.length} ${w.exercises.length === 1 ? 'exercício' : 'exercícios'}</div>
               </div>
               <div class="workout-actions">
+                <button class="btn btn-ghost btn-sm" onclick="toggleWorkoutNoteEditor('${w.id}')">${w.notes ? 'Editar obs.' : '+ Obs.'}</button>
                 <button class="btn btn-ghost btn-sm" onclick="editWorkout('${w.id}')">Editar</button>
                 <button
                   class="btn ${isConfirming ? 'btn-danger-confirm' : 'btn-danger-soft'}"
@@ -1375,10 +2070,58 @@
                 >${isConfirming ? 'Confirmar?' : 'Excluir'}</button>
               </div>
             </div>
+            ${wNoteHtml}
+            ${overlapHtml}
             <div>${rows}</div>
           </article>
         `;
       }).join('')}</div>`;
+    }
+
+    function toggleWorkoutNoteEditor(workoutId) {
+      editingWorkoutNoteId = editingWorkoutNoteId === workoutId ? null : workoutId;
+      renderWorkouts();
+      if (editingWorkoutNoteId) {
+        const el = document.getElementById(`wnote-${workoutId}`);
+        if (el) el.focus();
+      }
+    }
+
+    function saveWorkoutNote(workoutId) {
+      const el = document.getElementById(`wnote-${workoutId}`);
+      const w = state.workouts.find((item) => item.id === workoutId);
+      if (!w || !el) return;
+      w.notes = el.value.trim();
+      w.updatedAt = Date.now();
+      editingWorkoutNoteId = null;
+      persist();
+      renderWorkouts();
+      showToast('Observação do treino salva.');
+    }
+
+    function toggleExerciseNoteEditor(workoutId, exId) {
+      const key = `${workoutId}::${exId}`;
+      editingExNoteKey = editingExNoteKey === key ? null : key;
+      renderWorkouts();
+      if (editingExNoteKey === key) {
+        const el = document.getElementById(`enote-${workoutId}-${exId}`);
+        if (el) el.focus();
+      }
+    }
+
+    function saveExerciseNote(workoutId, exId) {
+      const el = document.getElementById(`enote-${workoutId}-${exId}`);
+      const w = state.workouts.find((item) => item.id === workoutId);
+      if (!w || !el) return;
+      if (!w.exerciseNotes) w.exerciseNotes = {};
+      const val = el.value.trim();
+      if (val) w.exerciseNotes[exId] = val;
+      else delete w.exerciseNotes[exId];
+      w.updatedAt = Date.now();
+      editingExNoteKey = null;
+      persist();
+      renderWorkouts();
+      showToast(val ? 'Observação salva.' : 'Observação removida.');
     }
 
     function handleInlineLoadInput(workoutId, exId) {
@@ -1425,6 +2168,7 @@
       clearTimeout(confirmDeleteTimer);
       confirmDeleteWorkoutId = null;
       state.workouts = state.workouts.filter((w) => w.id !== workoutId);
+      state.schedule = state.schedule.map((id) => (id === workoutId ? null : id));
       persist();
       renderWorkouts();
       showToast('Treino removido.');
@@ -1437,13 +2181,7 @@
 
     // ---------- TAB 2: ADICIONAR / EDITAR TREINO ----------
     function startNewWorkout() {
-      draft = {
-        editingId: null,
-        name: '',
-        category: 'Todos',
-        search: '',
-        selected: new Map()
-      };
+      draft = { editingId: null, name: '', notes: '', category: 'Todos', search: '', selected: new Map() };
       switchTab('add');
     }
 
@@ -1453,11 +2191,13 @@
       const selected = new Map();
       w.exercises.forEach((exId) => {
         const latest = getLatestEntry(exId);
-        selected.set(exId, latest ? formatWeight(latest.weight) : '');
+        const note = (w.exerciseNotes && w.exerciseNotes[exId]) || '';
+        selected.set(exId, { load: latest ? formatWeight(latest.weight) : '', note });
       });
       draft = {
         editingId: w.id,
         name: w.name,
+        notes: w.notes || '',
         category: 'Todos',
         search: '',
         selected
@@ -1466,7 +2206,7 @@
     }
 
     function cancelEdit() {
-      draft = { editingId: null, name: '', category: 'Todos', search: '', selected: new Map() };
+      draft = { editingId: null, name: '', notes: '', category: 'Todos', search: '', selected: new Map() };
       switchTab('workouts');
     }
 
@@ -1476,6 +2216,7 @@
       document.getElementById('saveWorkoutBtn').textContent = isEditing ? 'Salvar alterações' : 'Salvar treino';
       document.getElementById('editingBanner').style.display = isEditing ? 'flex' : 'none';
       document.getElementById('workoutNameInput').value = draft.name;
+      document.getElementById('workoutNotesInput').value = draft.notes;
       document.getElementById('exerciseSearch').value = draft.search;
       hideFormError();
 
@@ -1502,16 +2243,26 @@
       renderExerciseLibrary();
     }
 
-    function normalize(str) {
-      return str.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    function getSelectedDupGroups() {
+      const set = new Set();
+      draft.selected.forEach((_, exId) => {
+        const ex = EXERCISE_MAP.get(exId);
+        if (ex && ex.dupGroup) set.add(ex.dupGroup);
+      });
+      return set;
     }
 
     function renderExerciseLibrary() {
       const el = document.getElementById('libraryList');
-      const q = normalize(draft.search.trim());
+      const q = normalize(draft.search);
+      const selectedGroups = getSelectedDupGroups();
+
       const filtered = EXERCISES.filter((ex) => {
         if (draft.category !== 'Todos' && ex.category !== draft.category) return false;
-        if (q && !normalize(ex.name).includes(q) && !normalize(ex.category).includes(q)) return false;
+        if (q) {
+          const hay = normalize(`${ex.name} ${ex.category} ${ex.subArea || ''}`);
+          if (!hay.includes(q)) return false;
+        }
         return true;
       });
 
@@ -1531,6 +2282,7 @@
         html += `<div class="cat-header">${escapeHtml(cat)} (${list.length})</div>`;
         list.forEach((ex) => {
           const isSel = draft.selected.has(ex.id);
+          const sameAreaWarning = !isSel && ex.dupGroup && selectedGroups.has(ex.dupGroup);
           const latest = getLatestEntry(ex.id);
           html += `
             <div class="lib-item ${isSel ? 'selected' : ''}" onclick="toggleExercise('${ex.id}')">
@@ -1539,8 +2291,21 @@
                   <polyline points="20 6 9 17 4 12"></polyline>
                 </svg>
               </div>
-              <span class="lib-name">${escapeHtml(ex.name)}</span>
+              <div class="lib-main">
+                <div class="lib-name">
+                  <span>${escapeHtml(ex.name)}</span>
+                  ${sameAreaWarning ? `<span class="tag tag-warn">mesma área</span>` : ''}
+                </div>
+                <div class="lib-subarea">${escapeHtml(ex.subArea || '')}</div>
+              </div>
               ${latest ? `<span class="lib-last">${formatWeight(latest.weight)} kg</span>` : ''}
+              <button
+                type="button"
+                class="help-btn"
+                title="Como executar"
+                aria-label="Como executar ${escapeHtml(ex.name)}"
+                onclick="event.stopPropagation(); openHelpModal('${ex.id}')"
+              >?</button>
             </div>
           `;
         });
@@ -1553,11 +2318,21 @@
         draft.selected.delete(exId);
       } else {
         const latest = getLatestEntry(exId);
-        draft.selected.set(exId, latest ? formatWeight(latest.weight) : '');
+        draft.selected.set(exId, { load: latest ? formatWeight(latest.weight) : '', note: '' });
       }
       hideFormError();
       renderExerciseLibrary();
       renderSelectedSidebar();
+    }
+
+    function updateDraftLoad(exId, val) {
+      const cur = draft.selected.get(exId);
+      if (cur) cur.load = val;
+    }
+
+    function updateDraftNote(exId, val) {
+      const cur = draft.selected.get(exId);
+      if (cur) cur.note = val;
     }
 
     function removeSelected(exId) {
@@ -1576,38 +2351,74 @@
       const count = draft.selected.size;
       document.getElementById('selectedCount').textContent = count;
       document.getElementById('clearSelectedBtn').style.display = count > 0 ? 'inline-flex' : 'none';
-      const el = document.getElementById('selectedList');
 
+      const exIds = Array.from(draft.selected.keys());
+      const overlaps = getOverlaps(exIds);
+      const dupIds = new Set();
+      overlaps.forEach((o) => o.exercises.forEach((ex) => dupIds.add(ex.id)));
+
+      const overlapEl = document.getElementById('overlapPanel');
+      if (overlaps.length) {
+        overlapEl.innerHTML = `
+          <div class="overlap-panel">
+            <strong>⚠ Atenção: exercícios na mesma área</strong>
+            ${overlaps.map((o) => `
+              <div>
+                <div><b>${escapeHtml(o.label)}:</b> ${o.exercises.map((e) => escapeHtml(e.name)).join(' + ')}</div>
+                <div class="overlap-item-tip">${escapeHtml(o.suggestion)}</div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else {
+        overlapEl.innerHTML = '';
+      }
+
+      const el = document.getElementById('selectedList');
       if (!count) {
-        el.innerHTML = `<div class="selected-empty">Clique nos exercícios ao lado para adicioná-los e definir a carga inicial.</div>`;
+        el.innerHTML = `<div class="selected-empty">Clique nos exercícios ao lado para adicioná-los, definir a carga e anotar observações.</div>`;
         return;
       }
 
       let html = '';
-      draft.selected.forEach((val, exId) => {
+      draft.selected.forEach((entry, exId) => {
         const ex = EXERCISE_MAP.get(exId);
         if (!ex) return;
+        const isDup = dupIds.has(exId);
         html += `
-          <div class="sel-item">
-            <div class="sel-info">
-              <div class="sel-name" title="${escapeHtml(ex.name)}">${escapeHtml(ex.name)}</div>
-              <div class="sel-cat">${escapeHtml(ex.category)}</div>
-            </div>
-            <div class="sel-actions">
-              <div class="weight-group">
-                <input
-                  type="text"
-                  inputmode="decimal"
-                  class="weight-input"
-                  value="${escapeHtml(val)}"
-                  placeholder="Carga"
-                  aria-label="Carga inicial de ${escapeHtml(ex.name)}"
-                  oninput="draft.selected.set('${exId}', this.value)"
-                >
-                <span class="weight-unit">kg</span>
+          <div class="sel-item ${isDup ? 'dup' : ''}">
+            <div class="sel-top">
+              <div class="sel-info">
+                <div class="sel-name">
+                  <span>${escapeHtml(ex.name)}</span>
+                  ${isDup ? `<span class="tag tag-warn">repetido</span>` : ''}
+                </div>
+                <div class="sel-cat">${escapeHtml(ex.category)} · ${escapeHtml(ex.subArea || '')}</div>
               </div>
-              <button type="button" class="remove-x" title="Remover" onclick="removeSelected('${exId}')">&times;</button>
+              <div class="sel-controls">
+                <div class="weight-group">
+                  <input
+                    type="text"
+                    inputmode="decimal"
+                    class="weight-input"
+                    value="${escapeHtml(entry.load)}"
+                    placeholder="Carga"
+                    aria-label="Carga inicial de ${escapeHtml(ex.name)}"
+                    oninput="updateDraftLoad('${exId}', this.value)"
+                  >
+                  <span class="weight-unit">kg</span>
+                </div>
+                <button type="button" class="help-btn" title="Como executar" onclick="openHelpModal('${exId}')">?</button>
+                <button type="button" class="remove-x" title="Remover" onclick="removeSelected('${exId}')">&times;</button>
+              </div>
             </div>
+            <input
+              type="text"
+              class="sel-note-input"
+              value="${escapeHtml(entry.note)}"
+              placeholder="Observação opcional (ex.: ajuste do banco, pegada...)"
+              oninput="updateDraftNote('${exId}', this.value)"
+            >
           </div>
         `;
       });
@@ -1621,8 +2432,7 @@
     }
 
     function hideFormError() {
-      const el = document.getElementById('formError');
-      el.classList.remove('show');
+      document.getElementById('formError').classList.remove('show');
     }
 
     function saveWorkout() {
@@ -1638,18 +2448,21 @@
       }
 
       const parsedLoads = new Map();
-      for (const [exId, raw] of draft.selected.entries()) {
-        const parsed = parseWeight(raw);
+      const exerciseNotes = {};
+      for (const [exId, entry] of draft.selected.entries()) {
+        const parsed = parseWeight(entry.load);
         if (Number.isNaN(parsed)) {
           const ex = EXERCISE_MAP.get(exId);
           showFormError(`Carga inválida em "${ex ? ex.name : exId}". Use números (ex.: 40 ou 12,5).`);
           return;
         }
         parsedLoads.set(exId, parsed);
+        if (entry.note && entry.note.trim()) exerciseNotes[exId] = entry.note.trim();
       }
 
       const exIds = Array.from(draft.selected.keys());
       const now = Date.now();
+      const notes = draft.notes.trim();
 
       if (draft.editingId) {
         const idx = state.workouts.findIndex((w) => w.id === draft.editingId);
@@ -1657,7 +2470,9 @@
           state.workouts[idx] = {
             ...state.workouts[idx],
             name,
+            notes,
             exercises: exIds,
+            exerciseNotes,
             updatedAt: now
           };
         }
@@ -1665,7 +2480,9 @@
         state.workouts.push({
           id: uid('w'),
           name,
+          notes,
           exercises: exIds,
+          exerciseNotes,
           createdAt: now,
           updatedAt: now
         });
@@ -1676,13 +2493,262 @@
       });
 
       const wasEditing = Boolean(draft.editingId);
-      draft = { editingId: null, name: '', category: 'Todos', search: '', selected: new Map() };
+      draft = { editingId: null, name: '', notes: '', category: 'Todos', search: '', selected: new Map() };
       persist();
       switchTab('workouts');
       showToast(wasEditing ? 'Treino atualizado!' : 'Treino salvo!');
     }
 
-    // ---------- TAB 3: EVOLUÇÃO ----------
+    // ---------- TAB 3: CALENDÁRIO INTELIGENTE ----------
+    function getWorkoutMuscles(workout) {
+      const primary = new Set();
+      const secondary = new Set();
+      let hasHinge = false;
+      if (!workout) return { primary, secondary, hasHinge };
+
+      workout.exercises.forEach((exId) => {
+        const ex = EXERCISE_MAP.get(exId);
+        if (!ex) return;
+        if (HINGE_IDS.has(exId)) hasHinge = true;
+        const p = catToMuscle(ex.category);
+        primary.add(p);
+        (ex.muscles || []).forEach((m) => {
+          if (m !== p) secondary.add(m);
+        });
+      });
+      return { primary, secondary, hasHinge };
+    }
+
+    function analyzeSchedule() {
+      const issues = []; // { level: 'danger'|'warn'|'info'|'success', text, days: [] }
+      const conflictDays = new Set();
+      const workoutMap = new Map(state.workouts.map((w) => [w.id, w]));
+
+      const assignedCount = state.schedule.filter((id) => id && workoutMap.has(id)).length;
+      if (!state.workouts.length) {
+        issues.push({ level: 'info', text: 'Crie pelo menos um treino na aba "Adicionar" para montar seu calendário.' });
+        return { issues, conflictDays };
+      }
+      if (assignedCount === 0) {
+        issues.push({ level: 'info', text: 'Nenhum dia preenchido ainda. Escolha um treino em cada dia ou aplique um modelo abaixo.' });
+        return { issues, conflictDays };
+      }
+
+      // Verifica 7 dias seguidos sem descanso
+      if (assignedCount === 7) {
+        const allNonCardio = state.schedule.every((id) => {
+          const m = getWorkoutMuscles(workoutMap.get(id));
+          return Array.from(m.primary).some((p) => p !== 'Cardio');
+        });
+        if (allNonCardio) {
+          issues.push({
+            level: 'warn',
+            text: 'Você preencheu os 7 dias da semana sem nenhum descanso total. O ideal é deixar ao menos 1 dia livre para recuperação.'
+          });
+        }
+      }
+
+      // Verifica pares consecutivos (inclusive Domingo -> Segunda)
+      for (let d = 0; d < 7; d++) {
+        const next = (d + 1) % 7;
+        const w1 = workoutMap.get(state.schedule[d]);
+        const w2 = workoutMap.get(state.schedule[next]);
+        if (!w1 || !w2) continue;
+
+        if (w1.id === w2.id) {
+          conflictDays.add(d);
+          conflictDays.add(next);
+          issues.push({
+            level: 'danger',
+            text: `${DAYS[d]} e ${DAYS[next]}: o mesmo treino ("${w1.name}") está em dias seguidos sem descanso.`
+          });
+          continue;
+        }
+
+        const m1 = getWorkoutMuscles(w1);
+        const m2 = getWorkoutMuscles(w2);
+
+        const sharedMajor = Array.from(m1.primary).filter((m) => MAJOR_PRIMARY.has(m) && m2.primary.has(m));
+        if (sharedMajor.length) {
+          conflictDays.add(d);
+          conflictDays.add(next);
+          issues.push({
+            level: 'warn',
+            text: `${DAYS[d]} e ${DAYS[next]}: ambos treinam ${sharedMajor.join(', ')} como foco principal em dias seguidos. Dê pelo menos 48h de intervalo.`
+          });
+          continue;
+        }
+
+        // Sobreposições indiretas relevantes
+        const pairTips = [];
+        if ((m1.primary.has('Peito') && m2.primary.has('Tríceps')) || (m1.primary.has('Tríceps') && m2.primary.has('Peito'))) {
+          pairTips.push('Peito e Tríceps');
+        }
+        if ((m1.primary.has('Peito') && m2.primary.has('Ombros')) || (m1.primary.has('Ombros') && m2.primary.has('Peito'))) {
+          pairTips.push('Peito e Ombros');
+        }
+        if ((m1.primary.has('Costas') && m2.primary.has('Bíceps')) || (m1.primary.has('Bíceps') && m2.primary.has('Costas'))) {
+          pairTips.push('Costas e Bíceps');
+        }
+        if (pairTips.length) {
+          issues.push({
+            level: 'info',
+            text: `Dica (${DAYS[d]} → ${DAYS[next]}): ${pairTips.join(' e ')} em dias seguidos podem acumular fadiga no mesmo sinergista. Se sentir queda de rendimento, intercale um dia de pernas ou descanso.`
+          });
+        } else if ((m1.hasHinge && m2.primary.has('Costas')) || (m2.hasHinge && m1.primary.has('Costas'))) {
+          issues.push({
+            level: 'info',
+            text: `Dica (${DAYS[d]} → ${DAYS[next]}): exercícios de dobra de quadril (Stiff/Terra) também cansam a lombar usada em remadas.`
+          });
+        }
+      }
+
+      // Treinos salvos mas não incluídos na semana
+      const scheduledIds = new Set(state.schedule.filter(Boolean));
+      const unused = state.workouts.filter((w) => !scheduledIds.has(w.id));
+      if (unused.length) {
+        issues.push({
+          level: 'info',
+          text: `Treinos fora do calendário: ${unused.map((w) => w.name).join(', ')}.`
+        });
+      }
+
+      // Se não há avisos sérios (danger/warn)
+      const hasConflict = issues.some((i) => i.level === 'danger' || i.level === 'warn');
+      if (!hasConflict) {
+        issues.unshift({
+          level: 'success',
+          text: 'Divisão equilibrada! Os grupos musculares principais têm bom intervalo de recuperação entre os dias.'
+        });
+      }
+
+      return { issues, conflictDays };
+    }
+
+    function renderCalendar() {
+      const todayIdx = getTodayMondayIndex();
+      const workoutMap = new Map(state.workouts.map((w) => [w.id, w]));
+      const { issues, conflictDays } = analyzeSchedule();
+
+      const weekEl = document.getElementById('weekGrid');
+      weekEl.innerHTML = DAYS.map((dayName, idx) => {
+        const assignedId = state.schedule[idx];
+        const w = assignedId ? workoutMap.get(assignedId) : null;
+        const muscles = w ? Array.from(getWorkoutMuscles(w).primary).slice(0, 4) : [];
+        const cls = ['day-card'];
+        if (idx === todayIdx) cls.push('today');
+        if (conflictDays.has(idx)) cls.push('has-warn');
+
+        const opts = `<option value="">Descanso</option>` + state.workouts.map((item) =>
+          `<option value="${item.id}" ${item.id === assignedId ? 'selected' : ''}>${escapeHtml(item.name)}</option>`
+        ).join('');
+
+        return `
+          <div class="${cls.join(' ')}">
+            <div class="day-name">
+              <span>${DAYS_SHORT[idx]}</span>
+              ${idx === todayIdx ? `<span class="today-dot">hoje</span>` : ''}
+            </div>
+            <select class="select day-select" aria-label="Treino de ${dayName}" onchange="setDayWorkout(${idx}, this.value)">
+              ${opts}
+            </select>
+            ${w
+              ? `<div class="day-muscles">${muscles.map((m) => `<span class="muscle-pill">${escapeHtml(m)}</span>`).join('')}</div>`
+              : `<div class="rest-label">Recuperação</div>`
+            }
+          </div>
+        `;
+      }).join('');
+
+      const diagEl = document.getElementById('diagnosisBox');
+      diagEl.innerHTML = issues.map((item) => {
+        const cls = item.level === 'danger'
+          ? 'alert-danger'
+          : item.level === 'warn'
+            ? 'alert-warn'
+            : item.level === 'success'
+              ? 'alert-success'
+              : 'alert-info';
+        return `<div class="alert-box ${cls}">${escapeHtml(item.text)}</div>`;
+      }).join('');
+
+      const splitsEl = document.getElementById('splitsGrid');
+      splitsEl.innerHTML = SPLITS.map((sp) => {
+        const preview = sp.pattern.map((p, i) => {
+          const letter = p === null ? DAYS_SHORT[i][0] : String.fromCharCode(65 + p);
+          return `<div class="sp-dot ${p !== null ? 'on' : ''}" title="${escapeHtml(DAYS[i])}: ${escapeHtml(sp.exampleLabels[i] || 'Descanso')}">${letter}</div>`;
+        }).join('');
+
+        return `
+          <div class="card split-card">
+            <div class="split-top">
+              <div class="split-title">${escapeHtml(sp.name)}</div>
+              <span class="split-freq">${escapeHtml(sp.freq)}</span>
+            </div>
+            <div class="split-level">${escapeHtml(sp.level)}</div>
+            <div class="split-desc">${escapeHtml(sp.summary)}</div>
+            <div class="split-preview">${preview}</div>
+            <button class="btn btn-sm" onclick="applySplit('${sp.id}')">Aplicar no calendário</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setDayWorkout(dayIdx, workoutId) {
+      state.schedule[dayIdx] = workoutId || null;
+      persist();
+      renderCalendar();
+    }
+
+    function applySplit(splitId) {
+      const sp = SPLITS.find((s) => s.id === splitId);
+      if (!sp) return;
+      if (!state.workouts.length) {
+        showToast('Crie pelo menos um treino antes de aplicar uma divisão.');
+        return;
+      }
+
+      const needed = Math.max(...sp.pattern.filter((x) => x !== null)) + 1;
+      state.schedule = sp.pattern.map((p) => {
+        if (p === null) return null;
+        return p < state.workouts.length ? state.workouts[p].id : null;
+      });
+      persist();
+      renderCalendar();
+      if (state.workouts.length < needed) {
+        showToast(`Divisão aplicada com seus ${state.workouts.length} treino(s). Crie mais ${needed - state.workouts.length} para completar.`);
+      } else {
+        showToast(`Modelo "${sp.name}" aplicado!`);
+      }
+    }
+
+    function autoOrganizeSchedule() {
+      const n = state.workouts.length;
+      if (!n) {
+        showToast('Adicione pelo menos um treino primeiro.');
+        return;
+      }
+      if (n === 1) return applySplit('full-body');
+      if (n === 2) return applySplit('ab');
+      if (n === 3) return applySplit('abc-3');
+      if (n === 4) return applySplit('abcd');
+      if (n === 5) return applySplit('abcde');
+
+      // 6+ treinos: distribui os 6 primeiros com domingo livre
+      state.schedule = Array.from({ length: 7 }, (_, i) => (i < 6 && i < n ? state.workouts[i].id : null));
+      persist();
+      renderCalendar();
+      showToast('Treinos distribuídos de segunda a sábado com domingo livre.');
+    }
+
+    function clearSchedule() {
+      state.schedule = [null, null, null, null, null, null, null];
+      persist();
+      renderCalendar();
+      showToast('Semana limpa.');
+    }
+
+    // ---------- TAB 4: EVOLUÇÃO ----------
     function renderProgress() {
       const select = document.getElementById('progressSelect');
       const withHistory = EXERCISES.filter((ex) => getHistory(ex.id).length > 0);
@@ -1717,7 +2783,7 @@
         content.innerHTML = `
           <div class="empty">
             <h3>Sem registros para ${escapeHtml(ex.name)}</h3>
-            <p>Adicione este exercício em um treino e informe a carga para começar a acompanhar a evolução.</p>
+            <p>Adicione este exercício em um treino e informe a carga para acompanhar a evolução ao longo do tempo.</p>
             <button class="btn" onclick="switchTab('workouts')">Ir para Meus Treinos</button>
           </div>
         `;
@@ -1732,22 +2798,10 @@
 
       const statsHtml = `
         <div class="stats-grid">
-          <div class="stat-card">
-            <div class="stat-label">Carga atual</div>
-            <div class="stat-value">${formatWeight(lastW)} kg</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Carga inicial</div>
-            <div class="stat-value">${formatWeight(firstW)} kg</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Variação total</div>
-            <div class="stat-value ${diffClass}">${diffText}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Registros</div>
-            <div class="stat-value">${hist.length}</div>
-          </div>
+          <div class="stat-card"><div class="stat-label">Carga atual</div><div class="stat-value">${formatWeight(lastW)} kg</div></div>
+          <div class="stat-card"><div class="stat-label">Carga inicial</div><div class="stat-value">${formatWeight(firstW)} kg</div></div>
+          <div class="stat-card"><div class="stat-label">Variação total</div><div class="stat-value ${diffClass}">${diffText}</div></div>
+          <div class="stat-card"><div class="stat-label">Registros</div><div class="stat-value">${hist.length}</div></div>
         </div>
       `;
 
@@ -1774,24 +2828,21 @@
         `;
       }).join('');
 
-      const historyHtml = `
+      content.innerHTML = statsHtml + chartHtml + `
         <div class="card history-card">
           <div class="history-head">Histórico de alterações</div>
           <table class="history-table">
             <thead>
-              <tr>
-                <th>Data e hora</th>
-                <th>Carga</th>
-                <th>Variação</th>
-                <th></th>
-              </tr>
+              <tr><th>Data e hora</th><th>Carga</th><th>Variação</th><th></th></tr>
             </thead>
             <tbody>${tableRows}</tbody>
           </table>
         </div>
       `;
+    }
 
-      content.innerHTML = statsHtml + chartHtml + historyHtml;
+    function openSelectedProgressHelp() {
+      if (selectedProgressId) openHelpModal(selectedProgressId);
     }
 
     function buildChartCard(ex, hist) {
@@ -1810,44 +2861,40 @@
         yMin = minW === 0 ? 0 : Math.max(0, minW - 5);
         yMax = minW === 0 ? 10 : maxW + 5;
       } else {
-        const spread = maxW - minW;
-        const margin = Math.max(spread * 0.22, 1);
+        const margin = Math.max((maxW - minW) * 0.22, 1);
         yMin = Math.max(0, Math.floor(minW - margin));
         yMax = Math.ceil(maxW + margin);
       }
       const yRange = yMax - yMin || 1;
-
       const sameDay = hist.every((p) => formatShortDate(p.timestamp) === formatShortDate(hist[0].timestamp));
 
       const pts = hist.map((p, i) => {
-        const x = hist.length === 1
-          ? pad.left + plotW / 2
-          : pad.left + (i / (hist.length - 1)) * plotW;
+        const x = hist.length === 1 ? pad.left + plotW / 2 : pad.left + (i / (hist.length - 1)) * plotW;
         const y = pad.top + plotH - ((p.weight - yMin) / yRange) * plotH;
         return { x, y, entry: p };
       });
 
-      const ticks = 4;
+      chartPointsCache = pts.map((p) => ({
+        xPct: (p.x / W) * 100,
+        yPct: (p.y / H) * 100,
+        weightText: `${formatWeight(p.entry.weight)} kg`,
+        dateText: formatDateTime(p.entry.timestamp)
+      }));
+
       let gridSvg = '';
-      for (let i = 0; i <= ticks; i++) {
-        const val = yMin + (yRange * i) / ticks;
-        const y = pad.top + plotH - (i / ticks) * plotH;
-        const label = formatWeight(Math.round(val * 10) / 10);
+      for (let i = 0; i <= 4; i++) {
+        const val = yMin + (yRange * i) / 4;
+        const y = pad.top + plotH - (i / 4) * plotH;
         gridSvg += `
           <line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="#f4f4f5" stroke-width="1"/>
-          <text x="${pad.left - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#71717a" font-size="11">${label}</text>
+          <text x="${pad.left - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#71717a" font-size="11">${formatWeight(Math.round(val * 10) / 10)}</text>
         `;
       }
 
       const maxLabels = 6;
-      let labelIndices = new Set();
-      if (pts.length <= maxLabels) {
-        pts.forEach((_, i) => labelIndices.add(i));
-      } else {
-        for (let i = 0; i < maxLabels; i++) {
-          labelIndices.add(Math.round((i / (maxLabels - 1)) * (pts.length - 1)));
-        }
-      }
+      const labelIndices = new Set();
+      if (pts.length <= maxLabels) pts.forEach((_, i) => labelIndices.add(i));
+      else for (let i = 0; i < maxLabels; i++) labelIndices.add(Math.round((i / (maxLabels - 1)) * (pts.length - 1)));
 
       let xLabelsSvg = '';
       pts.forEach((p, i) => {
@@ -1872,34 +2919,23 @@
         `;
       }
 
-      const dotsSvg = pts.map((p, i) => {
-        const xPct = (p.x / W) * 100;
-        const yPct = (p.y / H) * 100;
-        const dt = escapeHtml(formatDateTime(p.entry.timestamp));
-        const wt = `${formatWeight(p.entry.weight)} kg`;
-        return `
-          <g>
-            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="#ffffff" stroke="#2563eb" stroke-width="2.4"/>
-            <circle
-              cx="${p.x.toFixed(1)}"
-              cy="${p.y.toFixed(1)}"
-              r="16"
-              fill="transparent"
-              style="cursor:pointer;"
-              tabindex="0"
-              onmouseenter="showChartTooltip(${xPct.toFixed(2)}, ${yPct.toFixed(2)}, '${wt}', '${dt}')"
-              onfocus="showChartTooltip(${xPct.toFixed(2)}, ${yPct.toFixed(2)}, '${wt}', '${dt}')"
-              onmouseleave="hideChartTooltip()"
-              onblur="hideChartTooltip()"
-              onclick="showChartTooltip(${xPct.toFixed(2)}, ${yPct.toFixed(2)}, '${wt}', '${dt}')"
-            />
-          </g>
-        `;
-      }).join('');
+      const dotsSvg = pts.map((p, i) => `
+        <g>
+          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="#ffffff" stroke="#2563eb" stroke-width="2.4"/>
+          <circle
+            cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="16" fill="transparent" style="cursor:pointer;" tabindex="0"
+            onmouseenter="showChartTooltip(${i})"
+            onfocus="showChartTooltip(${i})"
+            onmouseleave="hideChartTooltip()"
+            onblur="hideChartTooltip()"
+            onclick="showChartTooltip(${i})"
+          />
+        </g>
+      `).join('');
 
       const note = hist.length === 1
-        ? `<div class="chart-note">Primeiro registro salvo. Altere a carga novamente depois para ver a linha de evolução.</div>`
-        : `<div class="chart-note">Passe o mouse ou toque em cada ponto para ver a data e a carga exatas.</div>`;
+        ? `<div class="chart-note">Primeiro registro salvo. Altere a carga novamente depois para desenhar a linha de evolução.</div>`
+        : `<div class="chart-note">Passe o mouse ou toque em cada ponto para ver data e carga exatas.</div>`;
 
       return `
         <div class="card chart-card">
@@ -1909,10 +2945,7 @@
           </div>
           <div class="chart-wrap">
             <svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Gráfico de evolução de carga">
-              ${gridSvg}
-              ${lineAreaSvg}
-              ${dotsSvg}
-              ${xLabelsSvg}
+              ${gridSvg}${lineAreaSvg}${dotsSvg}${xLabelsSvg}
             </svg>
             <div id="chartTooltip" class="chart-tooltip"></div>
           </div>
@@ -1921,13 +2954,13 @@
       `;
     }
 
-    function showChartTooltip(xPct, yPct, weightText, dateText) {
+    function showChartTooltip(index) {
       const tip = document.getElementById('chartTooltip');
-      if (!tip) return;
-      tip.innerHTML = `<strong>${weightText}</strong><span>${dateText}</span>`;
-      const clampedX = Math.max(12, Math.min(88, xPct));
-      tip.style.left = `${clampedX}%`;
-      tip.style.top = `${yPct}%`;
+      const pt = chartPointsCache[index];
+      if (!tip || !pt) return;
+      tip.innerHTML = `<strong>${escapeHtml(pt.weightText)}</strong><span>${escapeHtml(pt.dateText)}</span>`;
+      tip.style.left = `${Math.max(12, Math.min(88, pt.xPct))}%`;
+      tip.style.top = `${pt.yPct}%`;
       tip.classList.add('show');
     }
 
@@ -1942,13 +2975,441 @@
       else delete state.history[exId];
       persist();
       renderProgress();
-      showToast('Registro excluído do histórico.');
+      showToast('Registro excluído.');
     }
 
-    // ---------- EVENTOS ----------
+    // ---------- MODAL: ? EXECUÇÃO E ANIMAÇÃO ----------
+    function openHelpModal(exId) {
+      const ex = EXERCISE_MAP.get(exId);
+      if (!ex) return;
+
+      if (activeAnimCtrl) {
+        activeAnimCtrl.destroy();
+        activeAnimCtrl = null;
+      }
+
+      document.getElementById('helpModalTitle').textContent = ex.name;
+      document.getElementById('helpModalMeta').textContent = `${ex.category}${ex.subArea ? ' · ' + ex.subArea : ''}`;
+      document.getElementById('helpMuscles').innerHTML = (ex.muscles || [])
+        .map((m) => `<span class="muscle-pill">${escapeHtml(m)}</span>`).join('');
+      document.getElementById('helpTip').textContent = ex.tip || 'Mantenha movimento controlado e amplitude confortável.';
+      document.getElementById('helpError').textContent = ex.error || 'Evite usar impulso ou sacrificar a postura pela carga.';
+
+      const ytQuery = encodeURIComponent(`como fazer ${ex.name} execucao correta`);
+      document.getElementById('helpVideoLink').href = `https://www.youtube.com/results?search_query=${ytQuery}`;
+
+      const stage = document.getElementById('helpAnimContainer');
+      activeAnimSpeed = 1;
+      document.getElementById('animToggleBtn').textContent = 'Pausar';
+      updateSpeedButtons();
+      if (window.GYM_ANIM && window.GYM_ANIM.mount) {
+        activeAnimCtrl = window.GYM_ANIM.mount(stage, ex.anim);
+      } else {
+        stage.innerHTML = `<div class="lib-empty">Animação indisponível.</div>`;
+      }
+
+      document.getElementById('helpModalBackdrop').classList.add('open');
+    }
+
+    function closeHelpModal() {
+      document.getElementById('helpModalBackdrop').classList.remove('open');
+      if (activeAnimCtrl) {
+        activeAnimCtrl.destroy();
+        activeAnimCtrl = null;
+      }
+    }
+
+    function toggleAnim() {
+      if (!activeAnimCtrl) return;
+      const btn = document.getElementById('animToggleBtn');
+      if (activeAnimCtrl.isRunning()) {
+        activeAnimCtrl.pause();
+        btn.textContent = 'Reproduzir';
+      } else {
+        activeAnimCtrl.play();
+        btn.textContent = 'Pausar';
+      }
+    }
+
+    function setAnimSpeed(s) {
+      activeAnimSpeed = s;
+      if (activeAnimCtrl) activeAnimCtrl.setSpeed(s);
+      updateSpeedButtons();
+    }
+
+    function updateSpeedButtons() {
+      document.querySelectorAll('[data-speed]').forEach((btn) => {
+        btn.classList.toggle('btn-primary', Number(btn.dataset.speed) === activeAnimSpeed);
+      });
+    }
+
+    // ---------- MODAL: EXPORTAR / IMPORTAR (TEXTO LEGÍVEL) ----------
+    function openIOModal(mode = 'export') {
+      document.getElementById('importFeedback').style.display = 'none';
+      switchIOMode(mode);
+      document.getElementById('ioModalBackdrop').classList.add('open');
+    }
+
+    function closeIOModal() {
+      document.getElementById('ioModalBackdrop').classList.remove('open');
+    }
+
+    function switchIOMode(mode) {
+      const isExp = mode === 'export';
+      document.getElementById('ioTabExport').classList.toggle('active', isExp);
+      document.getElementById('ioTabImport').classList.toggle('active', !isExp);
+      document.getElementById('ioExportView').style.display = isExp ? 'flex' : 'none';
+      document.getElementById('ioImportView').style.display = isExp ? 'none' : 'flex';
+      if (isExp) refreshExportPreview();
+    }
+
+    function buildExportText(includeHistory) {
+      const lines = [
+        '# MEUS TREINOS - ACADEMIA',
+        '# Formato simples: você pode editar este texto antes de importar de volta.',
+        ''
+      ];
+
+      if (!state.workouts.length) {
+        lines.push('# (Nenhum treino salvo ainda)');
+      } else {
+        state.workouts.forEach((w) => {
+          lines.push(`[TREINO] ${w.name}`);
+          if (w.notes && w.notes.trim()) {
+            lines.push(`Obs: ${w.notes.replace(/\r?\n/g, ' ')}`);
+          }
+          w.exercises.forEach((exId) => {
+            const ex = EXERCISE_MAP.get(exId);
+            if (!ex) return;
+            const latest = getLatestEntry(exId);
+            const note = w.exerciseNotes && w.exerciseNotes[exId]
+              ? w.exerciseNotes[exId].replace(/\r?\n/g, ' ')
+              : '';
+            const parts = [ex.name];
+            if (latest) parts.push(`${formatWeight(latest.weight)} kg`);
+            else if (note) parts.push('');
+            if (note) parts.push(note);
+            lines.push(`- ${parts.join(' | ')}`);
+          });
+          lines.push('');
+        });
+      }
+
+      // Calendário
+      const wMap = new Map(state.workouts.map((w) => [w.id, w.name]));
+      const hasAnyDay = state.schedule.some((id) => id && wMap.has(id));
+      if (hasAnyDay) {
+        lines.push('[CALENDARIO]');
+        DAYS.forEach((day, idx) => {
+          const wName = state.schedule[idx] && wMap.get(state.schedule[idx]) ? wMap.get(state.schedule[idx]) : 'Descanso';
+          lines.push(`${day}: ${wName}`);
+        });
+        lines.push('');
+      }
+
+      // Histórico de cargas (compacto e legível)
+      if (includeHistory) {
+        const histEntries = [];
+        EXERCISES.forEach((ex) => {
+          const hist = getHistory(ex.id);
+          if (!hist.length) return;
+          const seq = hist.map((h) => {
+            const d = new Date(h.timestamp);
+            const dd = String(d.getDate()).padStart(2, '0');
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const yyyy = d.getFullYear();
+            const hh = String(d.getHours()).padStart(2, '0');
+            const min = String(d.getMinutes()).padStart(2, '0');
+            return `${dd}/${mm}/${yyyy} ${hh}:${min} = ${formatWeight(h.weight)} kg`;
+          }).join('; ');
+          histEntries.push(`${ex.name}: ${seq}`);
+        });
+        if (histEntries.length) {
+          lines.push('[HISTORICO]');
+          histEntries.forEach((line) => lines.push(line));
+        }
+      }
+
+      return lines.join('\n').trim() + '\n';
+    }
+
+    function refreshExportPreview() {
+      const inc = document.getElementById('exportIncludeHistory').checked;
+      document.getElementById('exportTextarea').value = buildExportText(inc);
+    }
+
+    function downloadExportFile() {
+      const inc = document.getElementById('exportIncludeHistory').checked;
+      const text = buildExportText(inc);
+      const d = new Date();
+      const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `meus-treinos-${stamp}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Arquivo baixado!');
+    }
+
+    async function copyExportText() {
+      const text = document.getElementById('exportTextarea').value;
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('Texto copiado!');
+      } catch {
+        const ta = document.getElementById('exportTextarea');
+        ta.select();
+        document.execCommand('copy');
+        showToast('Texto copiado!');
+      }
+    }
+
+    function handleImportFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        document.getElementById('importTextarea').value = String(e.target.result || '');
+        showToast(`Arquivo "${file.name}" carregado.`);
+      };
+      reader.readAsText(file, 'utf-8');
+      event.target.value = '';
+    }
+
+    function findExerciseByName(rawName) {
+      const target = normalize(rawName);
+      if (!target) return null;
+      const exact = EXERCISES.find((ex) => normalize(ex.name) === target || normalize(ex.id) === target);
+      if (exact) return exact;
+      const partial = EXERCISES.filter((ex) => normalize(ex.name).includes(target) || target.includes(normalize(ex.name)));
+      return partial.length === 1 ? partial[0] : null;
+    }
+
+    function parseDayIndex(rawDay) {
+      const t = normalize(rawDay);
+      const map = [
+        ['segunda', 'seg'],
+        ['terca', 'ter'],
+        ['quarta', 'qua'],
+        ['quinta', 'qui'],
+        ['sexta', 'sex'],
+        ['sabado', 'sab'],
+        ['domingo', 'dom']
+      ];
+      return map.findIndex((keys) => keys.some((k) => t.startsWith(k)));
+    }
+
+    function parsePtDateTime(str) {
+      const m = str.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+      if (!m) return Date.now();
+      const day = Number(m[1]);
+      const month = Number(m[2]) - 1;
+      const year = Number(m[3]);
+      const hour = m[4] ? Number(m[4]) : 12;
+      const min = m[5] ? Number(m[5]) : 0;
+      const ts = new Date(year, month, day, hour, min).getTime();
+      return Number.isFinite(ts) ? ts : Date.now();
+    }
+
+    function runImport() {
+      const raw = document.getElementById('importTextarea').value;
+      const feedback = document.getElementById('importFeedback');
+      const modeInput = document.querySelector('input[name="importMode"]:checked');
+      const mode = modeInput ? modeInput.value : 'merge';
+
+      if (!raw.trim()) {
+        feedback.className = 'alert-box alert-danger';
+        feedback.textContent = 'Cole um texto ou escolha um arquivo .txt antes de importar.';
+        feedback.style.display = 'block';
+        return;
+      }
+
+      const lines = raw.split(/\r?\n/);
+      let section = null;
+      let currentW = null;
+      const importedWorkouts = [];
+      const importedSchedule = new Array(7).fill(undefined); // string name or null
+      const importedLoads = new Map(); // exId -> latest weight
+      const importedHistory = {}; // exId -> [{ weight, timestamp }]
+      let unknownExercises = 0;
+
+      lines.forEach((rawLine) => {
+        const line = rawLine.trim();
+        if (!line || line.startsWith('#') || line.startsWith('//')) return;
+
+        const wHeader = line.match(/^\[TREINO\]\s*(.+)$/i) || line.match(/^TREINO\s*:\s*(.+)$/i);
+        if (wHeader) {
+          section = 'treino';
+          currentW = {
+            id: uid('w'),
+            name: wHeader[1].trim(),
+            notes: '',
+            exercises: [],
+            exerciseNotes: {},
+            createdAt: Date.now(),
+            updatedAt: Date.now()
+          };
+          importedWorkouts.push(currentW);
+          return;
+        }
+
+        if (/^\[CALEND[AÁ]RIO\]$/i.test(line)) {
+          section = 'calendario';
+          currentW = null;
+          return;
+        }
+
+        if (/^\[HIST[OÓ]RICO\]$/i.test(line)) {
+          section = 'historico';
+          currentW = null;
+          return;
+        }
+
+        if (section === 'treino' && currentW) {
+          const obsMatch = line.match(/^obs(?:erva[cç][aã]o)?\s*:\s*(.+)$/i);
+          if (obsMatch) {
+            currentW.notes = currentW.notes ? `${currentW.notes}\n${obsMatch[1].trim()}` : obsMatch[1].trim();
+            return;
+          }
+          const cleanExLine = line.replace(/^[-*•]\s*/, '');
+          const parts = cleanExLine.split('|').map((s) => s.trim());
+          const ex = findExerciseByName(parts[0]);
+          if (!ex) {
+            unknownExercises++;
+            return;
+          }
+          if (!currentW.exercises.includes(ex.id)) currentW.exercises.push(ex.id);
+          if (parts.length >= 2 && parts[1] !== '') {
+            const wVal = parseWeight(parts[1]);
+            if (!Number.isNaN(wVal) && wVal !== null) {
+              importedLoads.set(ex.id, wVal);
+            } else if (!parts[2]) {
+              currentW.exerciseNotes[ex.id] = parts[1];
+            }
+          }
+          if (parts.length >= 3 && parts[2] !== '') {
+            currentW.exerciseNotes[ex.id] = parts.slice(2).join(' | ');
+          }
+          return;
+        }
+
+        if (section === 'calendario') {
+          const idxColon = line.indexOf(':');
+          if (idxColon === -1) return;
+          const dayIdx = parseDayIndex(line.slice(0, idxColon));
+          if (dayIdx === -1) return;
+          const val = line.slice(idxColon + 1).trim();
+          const normVal = normalize(val);
+          importedSchedule[dayIdx] = (!val || normVal === 'descanso' || normVal === 'livre' || val === '-') ? null : val;
+          return;
+        }
+
+        if (section === 'historico') {
+          const idxColon = line.indexOf(':');
+          if (idxColon === -1) return;
+          const ex = findExerciseByName(line.slice(0, idxColon));
+          if (!ex) return;
+          const entriesStr = line.slice(idxColon + 1).split(';');
+          entriesStr.forEach((seg) => {
+            const eq = seg.indexOf('=');
+            if (eq === -1) return;
+            const ts = parsePtDateTime(seg.slice(0, eq));
+            const weight = parseWeight(seg.slice(eq + 1));
+            if (weight === null || Number.isNaN(weight)) return;
+            if (!importedHistory[ex.id]) importedHistory[ex.id] = [];
+            importedHistory[ex.id].push({ id: uid('h'), weight, timestamp: ts });
+          });
+        }
+      });
+
+      const hasWorkouts = importedWorkouts.length > 0;
+      const hasSchedule = importedSchedule.some((v) => v !== undefined);
+      const hasHist = Object.keys(importedHistory).length > 0;
+
+      if (!hasWorkouts && !hasSchedule && !hasHist) {
+        feedback.className = 'alert-box alert-danger';
+        feedback.textContent = 'Nenhum treino reconhecido. Use "[TREINO] Nome" seguido de linhas começando com "- Nome do exercício | 40 kg".';
+        feedback.style.display = 'block';
+        return;
+      }
+
+      if (mode === 'replace') {
+        state.workouts = importedWorkouts.filter((w) => w.exercises.length > 0);
+        state.schedule = [null, null, null, null, null, null, null];
+        state.history = {};
+      } else {
+        importedWorkouts.forEach((iw) => {
+          if (!iw.exercises.length) return;
+          const existingIdx = state.workouts.findIndex((w) => normalize(w.name) === normalize(iw.name));
+          if (existingIdx !== -1) {
+            state.workouts[existingIdx] = { ...iw, id: state.workouts[existingIdx].id };
+          } else {
+            state.workouts.push(iw);
+          }
+        });
+      }
+
+      // Aplica histórico
+      Object.entries(importedHistory).forEach(([exId, list]) => {
+        if (!state.history[exId]) state.history[exId] = [];
+        list.forEach((pt) => {
+          const dup = state.history[exId].some(
+            (e) => e.weight === pt.weight && Math.abs(e.timestamp - pt.timestamp) < 60000
+          );
+          if (!dup) state.history[exId].push(pt);
+        });
+        state.history[exId].sort((a, b) => a.timestamp - b.timestamp);
+      });
+
+      // Aplica cargas diretas da linha do treino caso não estejam no histórico importado
+      importedLoads.forEach((weight, exId) => {
+        recordLoadIfChanged(exId, weight);
+      });
+
+      // Aplica calendário
+      if (hasSchedule) {
+        importedSchedule.forEach((val, idx) => {
+          if (val === undefined) return;
+          if (val === null) {
+            state.schedule[idx] = null;
+          } else {
+            const match = state.workouts.find((w) => normalize(w.name) === normalize(val));
+            state.schedule[idx] = match ? match.id : null;
+          }
+        });
+      }
+
+      persist();
+      renderWorkouts();
+      if (activeTab === 'calendar') renderCalendar();
+      if (activeTab === 'progress') renderProgress();
+
+      const validImportedCount = importedWorkouts.filter((w) => w.exercises.length > 0).length;
+      const summary = [
+        `${validImportedCount} treino(s) importado(s)`,
+        hasSchedule ? 'calendário atualizado' : '',
+        hasHist ? 'histórico mesclado' : '',
+        unknownExercises ? `${unknownExercises} linha(s) não reconhecida(s)` : ''
+      ].filter(Boolean).join(' · ');
+
+      feedback.className = 'alert-box alert-success';
+      feedback.textContent = `Pronto! ${summary}.`;
+      feedback.style.display = 'block';
+      showToast('Importação concluída!');
+    }
+
+    // ---------- EVENTOS GLOBAIS ----------
     document.getElementById('workoutNameInput').addEventListener('input', (e) => {
       draft.name = e.target.value;
       hideFormError();
+    });
+
+    document.getElementById('workoutNotesInput').addEventListener('input', (e) => {
+      draft.notes = e.target.value;
     });
 
     document.getElementById('exerciseSearch').addEventListener('input', (e) => {
@@ -1959,6 +3420,21 @@
     document.getElementById('progressSelect').addEventListener('change', (e) => {
       selectedProgressId = e.target.value;
       renderProgress();
+    });
+
+    document.getElementById('helpModalBackdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'helpModalBackdrop') closeHelpModal();
+    });
+
+    document.getElementById('ioModalBackdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'ioModalBackdrop') closeIOModal();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (document.getElementById('helpModalBackdrop').classList.contains('open')) closeHelpModal();
+        if (document.getElementById('ioModalBackdrop').classList.contains('open')) closeIOModal();
+      }
     });
 
     // Inicialização
