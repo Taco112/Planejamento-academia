@@ -1,4 +1,4 @@
-/* Planejamento de Academia — Conquistas, Vales (com regra da foto), Backup/WhatsApp, Nova Navegação & Tour */
+/* Planejamento de Academia — Mobile-First Layout, Conquistas, Vales (regra da foto), Backup/WhatsApp, Navegação Simplificada & Tour */
 (function () {
   'use strict';
 
@@ -50,13 +50,9 @@
   function computeMetrics() {
     ensureRewardsState();
     const now = new Date();
-    const y = now.getFullYear();
-    const m = now.getMonth();
-    const prefix = `${y}-${String(m + 1).padStart(2, '0')}-`;
+    const prefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-`;
 
-    let totalWorkouts = 0;
-    let monthWorkouts = 0;
-    let lightDays = 0;
+    let totalWorkouts = 0, monthWorkouts = 0, lightDays = 0;
     Object.entries(state.checkins || {}).forEach(([k, ci]) => {
       if (!isActive(ci)) return;
       totalWorkouts++;
@@ -96,38 +92,34 @@
 
   function buildBadges(mt) {
     return [
-      { id: 'b_first', icon: '🌱', title: 'Primeiro passo', desc: 'Fez o primeiro check-in de treino.', unlocked: mt.total_workouts >= 1 },
+      { id: 'b_first', icon: '🌱', title: 'Primeiro passo', desc: 'Primeiro check-in de treino.', unlocked: mt.total_workouts >= 1 },
       { id: 'b_str3', icon: '🔥', title: '3 no foco', desc: 'Sequência de 3 treinos.', unlocked: mt.streak >= 3 },
       { id: 'b_str5', icon: '💪', title: '5 seguidos', desc: 'Sequência de 5 treinos.', unlocked: mt.streak >= 5 },
       { id: 'b_str10', icon: '⚡', title: 'Imparável', desc: 'Sequência de 10 treinos.', unlocked: mt.streak >= 10 },
-      { id: 'b_pr1', icon: '🏆', title: 'Primeiro PR', desc: 'Bateu seu 1º recorde de carga.', unlocked: mt.prs >= 1 },
-      { id: 'b_pr5', icon: '👑', title: 'Colecionadora', desc: 'Bateu 5 recordes de carga.', unlocked: mt.prs >= 5 },
+      { id: 'b_pr1', icon: '🏆', title: 'Primeiro PR', desc: 'Bateu seu 1º recorde.', unlocked: mt.prs >= 1 },
+      { id: 'b_pr5', icon: '👑', title: 'Colecionadora', desc: 'Bateu 5 recordes.', unlocked: mt.prs >= 5 },
       { id: 'b_m8', icon: '📅', title: '8 no mês', desc: '8 dias ativos neste mês.', unlocked: mt.month_workouts >= 8 },
       { id: 'b_m12', icon: '✨', title: 'Mês brilhante', desc: '12 dias ativos neste mês.', unlocked: mt.month_workouts >= 12 },
-      { id: 'b_t20', icon: '🚀', title: '20 treinos', desc: '20 treinos registrados no total.', unlocked: mt.total_workouts >= 20 },
-      { id: 'b_light', icon: '🌿', title: 'Sem culpa', desc: 'Usou o modo Dia mais leve.', unlocked: mt.lightDays >= 1 },
-      { id: 'b_extra', icon: '💧', title: 'Completona', desc: 'Fez todos os extras de um dia.', unlocked: mt.fullExtraDay },
-      { id: 'b_minion', icon: '💛', title: 'Segredo fofo', desc: 'Encontrou o easter egg escondido!', unlocked: mt.minion >= 1 }
+      { id: 'b_t20', icon: '🚀', title: '20 treinos', desc: '20 treinos no total.', unlocked: mt.total_workouts >= 20 },
+      { id: 'b_light', icon: '🌿', title: 'Sem culpa', desc: 'Usou o modo Dia leve.', unlocked: mt.lightDays >= 1 },
+      { id: 'b_extra', icon: '💧', title: 'Completona', desc: 'Fez todos os extras do dia.', unlocked: mt.fullExtraDay },
+      { id: 'b_minion', icon: '💛', title: 'Segredo fofo', desc: 'Achou o easter egg!', unlocked: mt.minion >= 1 }
     ];
   }
 
   function checkNewUnlocks() {
     ensureRewardsState();
-    const mt = computeMetrics();
-    const badges = buildBadges(mt);
+    const badges = buildBadges(computeMetrics());
     const newly = badges.filter((b) => b.unlocked && !state.rewards.unlockedIds.includes(b.id));
     if (newly.length) {
       newly.forEach((b) => state.rewards.unlockedIds.push(b.id));
       persist();
       const first = newly[0];
-      setTimeout(() => {
-        showToast(`${first.icon} Nova conquista: ${first.title}! Confira seus vales em Evolução.`);
-      }, 420);
+      setTimeout(() => showToast(`${first.icon} Conquista: ${first.title}! Veja em Evolução.`), 420);
     }
     if (activeTab === 'progress') renderAchievementsSection();
   }
 
-  // Detecta abertura do modal do Minion (easter egg em tema.js)
   const eeModal = document.getElementById('eeModalBackdrop');
   if (eeModal) {
     const eeObs = new MutationObserver(() => {
@@ -155,10 +147,19 @@
     if (activeTab === 'settings') renderSettingsPanel();
   });
 
-  // ---------- ESTILOS ----------
+  // ---------- ESTILOS (MOBILE-FIRST + FIXES DE LAYOUT) ----------
   const style = document.createElement('style');
   style.textContent = `
-    /* Esconde barra de abas antiga e aplica navegação em 4 momentos */
+    html, body {
+      overflow-x: hidden;
+      max-width: 100%;
+      -webkit-text-size-adjust: 100%;
+    }
+    button, a, select, input, label {
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
     .header .tabs { display: none !important; }
 
     .ca-nav {
@@ -182,8 +183,8 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      transition: all 0.14s;
       white-space: nowrap;
+      transition: all 0.14s;
     }
     .ca-nav-btn:hover { color: var(--text); }
     .ca-nav-btn.active {
@@ -192,36 +193,34 @@
       box-shadow: 0 2px 8px rgba(0,0,0,0.08);
     }
 
-    /* Sub-barra Passo 1 -> 2 -> 3 na área Montar */
+    /* Sub-barra limpa em Montar: apenas Treinos e Semana */
     .ca-subnav {
       display: none;
       align-items: center;
       gap: 6px;
-      margin-bottom: 18px;
-      padding: 6px;
+      margin-bottom: 14px;
+      padding: 5px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 14px;
       box-shadow: var(--shadow-sm);
-      overflow-x: auto;
     }
-    .ca-subnav.show { display: flex; }
+    .ca-subnav.show { display: grid; grid-template-columns: 1fr 1fr; }
     .ca-sub-btn {
-      flex: 1;
-      min-width: fit-content;
       border: 1px solid transparent;
       background: transparent;
       color: var(--text-secondary);
       font-family: inherit;
-      font-size: 0.8rem;
-      font-weight: 600;
+      font-size: 0.84rem;
+      font-weight: 700;
+      min-height: 40px;
       padding: 8px 12px;
       border-radius: 10px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 7px;
       white-space: nowrap;
     }
     .ca-sub-btn.active {
@@ -229,29 +228,25 @@
       border-color: var(--accent-border, var(--accent));
       color: var(--accent);
     }
-    .ca-step-num {
-      width: 19px; height: 19px; border-radius: 999px;
-      background: var(--surface-subtle);
-      display: inline-flex; align-items: center; justify-content: center;
-      font-size: 0.7rem; font-weight: 700;
-    }
-    .ca-sub-btn.active .ca-step-num {
-      background: var(--accent);
-      color: var(--on-accent, #fff);
-    }
 
-    .ca-theme-back {
+    .ca-back-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 14px;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .ca-back-hint {
+      font-size: 0.78rem;
+      color: var(--text-muted);
     }
 
-    /* Aviso de backup no topo da aba Hoje */
+    /* Aviso de backup */
     .te-backup-banner {
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       padding: 11px 14px;
-      border-radius: var(--radius-sm);
+      border-radius: 14px;
       background: var(--warn-soft);
       border: 1px solid var(--warn-border);
       color: var(--warn);
@@ -263,16 +258,16 @@
       flex-wrap: wrap;
     }
 
-    /* Conquistas & Vales na aba Evolução */
-    .ca-section { margin-top: 22px; display: flex; flex-direction: column; gap: 16px; }
+    /* Conquistas & Vales */
+    .ca-section { margin-top: 18px; display: flex; flex-direction: column; gap: 14px; }
     .ca-photo-banner {
-      padding: 12px 15px;
+      padding: 12px 14px;
       border-radius: 14px;
       background: var(--accent-soft);
       border: 1.5px solid var(--accent-border, var(--accent));
       color: var(--accent);
       font-family: var(--font-display, inherit);
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       font-weight: 700;
       display: flex;
       align-items: center;
@@ -281,7 +276,7 @@
     .ca-vales-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
-      gap: 11px;
+      gap: 10px;
       margin-top: 12px;
     }
     .ca-vale-card {
@@ -293,30 +288,17 @@
       flex-direction: column;
       gap: 8px;
     }
-    .ca-vale-card.ready {
-      border-color: var(--accent);
-      background: var(--accent-soft);
-    }
-    .ca-vale-card.redeemed {
-      border-color: var(--success-border);
-      background: var(--success-soft);
-    }
+    .ca-vale-card.ready { border-color: var(--accent); background: var(--accent-soft); }
+    .ca-vale-card.redeemed { border-color: var(--success-border); background: var(--success-soft); }
     .ca-vale-title { font-family: var(--font-display, inherit); font-size: 0.95rem; font-weight: 700; color: var(--text); }
-    .ca-vale-reward { font-size: 0.83rem; color: var(--text-secondary); line-height: 1.4; }
-    .ca-vale-rule {
-      font-size: 0.72rem;
-      font-weight: 700;
-      color: var(--accent);
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
+    .ca-vale-reward { font-size: 0.84rem; color: var(--text-secondary); line-height: 1.4; }
+    .ca-vale-rule { font-size: 0.72rem; font-weight: 700; color: var(--accent); display: inline-flex; align-items: center; gap: 4px; }
     .ca-vale-bar { height: 6px; border-radius: 999px; background: var(--surface-subtle); overflow: hidden; }
     .ca-vale-fill { height: 100%; background: var(--btn-grad, var(--accent)); border-radius: 999px; }
 
     .ca-badges-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
       gap: 9px;
       margin-top: 12px;
     }
@@ -324,7 +306,7 @@
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 13px;
-      padding: 11px;
+      padding: 11px 8px;
       text-align: center;
       display: flex;
       flex-direction: column;
@@ -344,16 +326,12 @@
     .ca-badge-title { font-size: 0.8rem; font-weight: 700; color: var(--text); }
     .ca-badge-desc { font-size: 0.7rem; color: var(--text-muted); line-height: 1.3; }
 
-    /* Tela Ajustes */
-    .ca-settings-stack { display: flex; flex-direction: column; gap: 15px; }
-    .ca-set-card { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
-    .ca-set-card h3 { font-size: 0.98rem; font-weight: 700; }
+    /* Ajustes */
+    .ca-settings-stack { display: flex; flex-direction: column; gap: 13px; }
+    .ca-set-card { padding: 16px 18px; display: flex; flex-direction: column; gap: 11px; }
+    .ca-set-card h3 { font-size: 0.96rem; font-weight: 700; }
     .ca-set-desc { font-size: 0.82rem; color: var(--text-muted); }
-    .ca-guide-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-    }
+    .ca-guide-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
     .ca-guide-step {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -373,18 +351,14 @@
       gap: 10px;
       background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 12px;
+      border-radius: 11px;
+      padding: 9px 12px;
       font-size: 0.83rem;
       flex-wrap: wrap;
     }
-    .ca-form-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-    }
+    .ca-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 
-    /* Modais: Resgate de Vale & Tour */
+    /* Modais: Vale & Tour */
     .ca-backdrop {
       position: fixed;
       inset: 0;
@@ -404,7 +378,7 @@
       background: var(--surface);
       border: 1.5px solid var(--accent-border, var(--border));
       border-radius: 22px;
-      padding: 24px 22px;
+      padding: 24px 20px;
       text-align: center;
       box-shadow: var(--shadow-lg, 0 24px 60px rgba(0,0,0,0.32));
       display: flex;
@@ -416,43 +390,244 @@
     .ca-tour-dot.active { width: 22px; background: var(--accent); }
 
     @media (max-width: 820px) {
-      .ca-guide-grid { grid-template-columns: repeat(2, 1fr); }
+      .ca-guide-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
+
+    /* ============ POLIMENTO MOBILE REAL (<= 680px) ============ */
     @media (max-width: 680px) {
+      /* Cabeçalho compacto sem quebrar */
+      .header {
+        padding: 10px 14px !important;
+        gap: 8px !important;
+        flex-wrap: nowrap !important;
+      }
+      .header-right {
+        gap: 6px !important;
+        flex-shrink: 0;
+      }
+      .header-right > button:not(#caTourBtn):not(#temaNavBtn) { display: none !important; }
+      #caTourBtn, #temaNavBtn {
+        min-height: 36px;
+        padding: 0 10px;
+        font-size: 0.78rem;
+      }
+
+      /* Impede auto-zoom no iPhone Safari */
+      input, select, textarea, .input, .select {
+        font-size: 16px !important;
+      }
+      .btn { min-height: 40px; }
+
+      /* Espaço lateral máximo e respiro pra barra inferior + iOS home bar */
+      .main {
+        padding: 12px 12px calc(114px + env(safe-area-inset-bottom)) !important;
+      }
+      .card {
+        padding: 14px !important;
+        border-radius: 16px !important;
+      }
+      .section-head {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 8px !important;
+      }
+      .section-head h2 { font-size: 1.25rem !important; }
+
+      /* Hero da aba Treinar empilhado com alvos grandes */
+      .hoje-hero-head {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 12px !important;
+      }
+      .hoje-checkin-group {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        gap: 6px !important;
+        width: 100% !important;
+      }
+      .hoje-checkin-group .btn {
+        flex: 1 1 30% !important;
+        min-width: 0 !important;
+        min-height: 44px !important;
+        padding: 8px 6px !important;
+        font-size: 0.8rem !important;
+        justify-content: center !important;
+        text-align: center !important;
+      }
+      .hoje-stats, .hoje-stat-row {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 8px !important;
+        width: 100% !important;
+      }
+      .hoje-stat-pill {
+        width: 100% !important;
+        justify-content: space-between !important;
+        padding: 8px 10px !important;
+        font-size: 0.78rem !important;
+      }
+
+      /* Lista de exercícios em cartões verticais fáceis de tocar */
+      .hoje-ex-row {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 10px !important;
+        padding: 13px !important;
+        border-radius: 14px !important;
+      }
+      .hoje-ex-info { width: 100% !important; min-width: 0 !important; }
+      .hoje-ex-name {
+        flex-wrap: wrap !important;
+        gap: 6px !important;
+        font-size: 0.96rem !important;
+      }
+      .help-btn {
+        min-width: 30px !important;
+        min-height: 30px !important;
+      }
+      .ex-controls {
+        width: 100% !important;
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 6px !important;
+      }
+      .ex-controls .te-qty-wrap {
+        flex: 1 1 auto;
+        min-width: 140px;
+      }
+      .ex-controls .te-qty-wrap input {
+        width: 68px !important;
+        min-height: 38px !important;
+        text-align: center !important;
+      }
+      .ex-controls .save-load-btn {
+        min-height: 38px !important;
+        padding: 0 12px !important;
+      }
+
+      /* Calendário 2 semanas compacto (zero overflow em 360px) */
+      .hoje-cal-grid { gap: 3px !important; }
+      .hoje-cal-grid .hoje-cell {
+        padding: 5px 2px !important;
+        min-height: 50px !important;
+        border-radius: 9px !important;
+        overflow: hidden !important;
+        min-width: 0 !important;
+      }
+      .hoje-cal-grid .hoje-cell-top {
+        font-size: 0.72rem !important;
+        gap: 2px !important;
+      }
+      .hoje-cal-grid .hoje-cell .tag,
+      .hoje-cal-grid .hoje-cell-pill,
+      .hoje-cal-grid .hoje-pill {
+        max-width: 100% !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+        font-size: 0.56rem !important;
+        padding: 1px 3px !important;
+      }
+      .hoje-cal-head, .hoje-weekdays {
+        font-size: 0.6rem !important;
+      }
+
+      /* Calendário mensal da aba Evolução */
+      .tp-month-card .tp-mgrid { gap: 3px !important; }
+      .tp-month-card .tp-mcell {
+        padding: 4px 2px !important;
+        min-height: 44px !important;
+        min-width: 0 !important;
+        font-size: 0.72rem !important;
+        border-radius: 8px !important;
+      }
+
+      /* Cards de Vales e Conquistas */
+      .ca-vales-grid { grid-template-columns: 1fr !important; }
+      .ca-badges-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+      .ca-form-grid { grid-template-columns: 1fr !important; }
+
+      /* Bottom Navigation Bar estilo app nativo */
       .ca-nav {
         position: fixed;
         left: 0;
         right: 0;
         bottom: 0;
         z-index: 50;
-        border-radius: 18px 18px 0 0;
-        padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
+        border-radius: 20px 20px 0 0;
+        padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
         background: var(--header-bg, var(--surface));
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
         border-top: 1px solid var(--border);
-        box-shadow: 0 -8px 26px rgba(0,0,0,0.08);
+        box-shadow: 0 -8px 26px rgba(0,0,0,0.09);
         justify-content: space-around;
+        gap: 2px;
       }
       .ca-nav-btn {
         flex: 1;
         flex-direction: column;
+        justify-content: center;
         gap: 2px;
         padding: 6px 4px;
-        font-size: 0.7rem;
+        min-height: 52px;
+        font-size: 0.69rem;
+        border-radius: 13px;
+        box-shadow: none !important;
+        background: transparent !important;
       }
-      .ca-nav-btn span.ic { font-size: 1.15rem; line-height: 1; }
-      .header-right > button:not(#caTourBtn):not(#temaNavBtn) { display: none; }
-      .main { padding-bottom: 175px !important; }
-      .ee-wrap { bottom: 72px !important; right: 8px !important; }
-      #tpTimerWrap { bottom: 74px !important; left: 10px !important; }
-      .toast { bottom: 138px !important; }
-      .ca-form-grid { grid-template-columns: 1fr; }
+      .ca-nav-btn span.ic {
+        font-size: 1.2rem;
+        line-height: 1;
+        padding: 3px 12px;
+        border-radius: 999px;
+        transition: background 0.15s;
+      }
+      .ca-nav-btn.active span.ic {
+        background: var(--accent-soft);
+      }
+
+      /* Timer, Minion e Toast posicionados com safe-area real */
+      #tpTimerWrap {
+        bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+        left: 10px !important;
+        right: auto !important;
+        max-width: calc(100vw - 20px) !important;
+        z-index: 56 !important;
+      }
+      .ee-wrap {
+        bottom: calc(74px + env(safe-area-inset-bottom)) !important;
+        right: 6px !important;
+        transform: scale(0.78);
+        transform-origin: bottom right;
+        z-index: 44 !important;
+      }
+      .toast {
+        top: calc(64px + env(safe-area-inset-top)) !important;
+        bottom: auto !important;
+        left: 12px !important;
+        right: 12px !important;
+        transform: none !important;
+        width: auto !important;
+        text-align: center !important;
+        z-index: 100 !important;
+      }
+
+      /* Modais de Vale & Tour como bottom sheet */
+      .ca-backdrop { padding: 0; align-items: flex-end; }
+      .ca-modal {
+        max-width: 100%;
+        border-radius: 24px 24px 0 0;
+        padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
+        border-bottom: none;
+      }
     }
   `;
   document.head.appendChild(style);
 
-  // ---------- INJETA NAVEGAÇÃO PRINCIPAL (4 MOMENTOS), SUB-BAR, AJUSTES & MODAIS ----------
+  // ---------- INJETA NAVEGAÇÃO (4 MOMENTOS), SUB-BAR (2 OPÇÕES), VOLTAR & MODAIS ----------
   const headerEl = document.querySelector('.header');
   const headerRight = document.querySelector('.header-right');
 
@@ -466,6 +641,8 @@
     <button type="button" class="ca-nav-btn" data-group="progress" onclick="switchTab('progress')"><span class="ic">📈</span><span>Evolução</span></button>
     <button type="button" class="ca-nav-btn" data-group="settings" onclick="switchTab('settings')"><span class="ic">⚙️</span><span>Ajustes</span></button>
   `;
+
+  // Inserção segura (evita NotFoundError quando .header-right está dentro de wrapper)
   const tabsEl = document.querySelector('.header .tabs');
   if (tabsEl && tabsEl.parentNode) {
     tabsEl.parentNode.insertBefore(navBar, tabsEl);
@@ -480,24 +657,38 @@
     tBtn.type = 'button';
     tBtn.id = 'caTourBtn';
     tBtn.className = 'btn btn-sm';
-    tBtn.title = 'Como usar (passo a passo)';
+    tBtn.title = 'Como usar';
     tBtn.textContent = '?';
     tBtn.style.fontWeight = '700';
     tBtn.onclick = () => window.CONQUISTAS.openTour(0);
     headerRight.insertBefore(tBtn, headerRight.firstChild);
   }
 
+  // Sub-barra simplificada em Montar: apenas "Treinos" e "Semana"
   const mainRoot = document.getElementById('mainRoot');
   const subNav = document.createElement('div');
   subNav.id = 'buildSubNav';
   subNav.className = 'ca-subnav';
   subNav.innerHTML = `
-    <button type="button" class="ca-sub-btn" data-sub="workouts" onclick="switchTab('workouts')"><span class="ca-step-num">1</span>Meus treinos</button>
-    <button type="button" class="ca-sub-btn" data-sub="builder" onclick="switchTab('builder')"><span class="ca-step-num">2</span>Criar / Editar</button>
-    <button type="button" class="ca-sub-btn" data-sub="calendar" onclick="switchTab('calendar')"><span class="ca-step-num">3</span>Semana</button>
+    <button type="button" class="ca-sub-btn" data-sub="workouts" onclick="switchTab('workouts')">📋 Treinos</button>
+    <button type="button" class="ca-sub-btn" data-sub="calendar" onclick="switchTab('calendar')">📅 Semana</button>
   `;
   if (mainRoot) mainRoot.insertBefore(subNav, mainRoot.firstChild);
 
+  // Botão Voltar dentro do editor (#panel-builder) para não ficar perdida
+  const builderPanel = document.getElementById('panel-builder');
+  if (builderPanel && !document.getElementById('caBuilderBack')) {
+    const bBack = document.createElement('div');
+    bBack.id = 'caBuilderBack';
+    bBack.className = 'ca-back-bar';
+    bBack.innerHTML = `
+      <button type="button" class="btn btn-sm" onclick="switchTab('workouts')">‹ Voltar para Treinos</button>
+      <span class="ca-back-hint">Monte ou edite e toque em Salvar</span>
+    `;
+    builderPanel.insertBefore(bBack, builderPanel.firstChild);
+  }
+
+  // Painel Ajustes
   let settingsPanel = document.getElementById('panel-settings');
   if (!settingsPanel && mainRoot) {
     settingsPanel = document.createElement('section');
@@ -506,11 +697,12 @@
     mainRoot.appendChild(settingsPanel);
   }
 
+  // Botão Voltar dentro de Tema
   const themePanel = document.getElementById('panel-theme');
   if (themePanel && !document.getElementById('caThemeBack')) {
     const back = document.createElement('div');
     back.id = 'caThemeBack';
-    back.className = 'ca-theme-back';
+    back.className = 'ca-back-bar';
     back.innerHTML = `<button type="button" class="btn btn-sm" onclick="switchTab('settings')">‹ Voltar para Ajustes</button>`;
     themePanel.insertBefore(back, themePanel.firstChild);
   }
@@ -534,7 +726,8 @@
     navBar.querySelectorAll('.ca-nav-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.group === group);
     });
-    const showSub = group === 'build';
+    // Mostra a sub-barra apenas em Treinos e Semana (esconde dentro do editor)
+    const showSub = tab === 'workouts' || tab === 'calendar';
     subNav.classList.toggle('show', showSub);
     if (showSub) {
       subNav.querySelectorAll('.ca-sub-btn').forEach((b) => {
@@ -543,7 +736,7 @@
     }
   }
 
-  // ---------- RENDERIZAÇÃO: CONQUISTAS & VALES (NA ABA EVOLUÇÃO) ----------
+  // ---------- CONQUISTAS & VALES ----------
   function renderAchievementsSection() {
     const panel = document.getElementById('panel-progress');
     if (!panel) return;
@@ -576,9 +769,9 @@
               <div class="ca-vale-rule">📸 ${PHOTO_RULE}</div>
               <div class="ca-vale-bar"><div class="ca-vale-fill" style="width:${pct}%;"></div></div>
               ${isRed
-                ? `<div style="display:flex;justify-content:space-between;align-items:center;font-size:0.75rem;color:var(--success);font-weight:700;">
+                ? `<div style="display:flex;justify-content:space-between;align-items:center;font-size:0.76rem;color:var(--success);font-weight:700;">
                      <span>✓ Resgatado em ${new Date(v.redeemedAt).toLocaleDateString('pt-BR')}</span>
-                     <button type="button" class="btn-ghost" style="border:none;background:transparent;font-size:0.7rem;color:var(--text-muted);cursor:pointer;text-decoration:underline;" onclick="CONQUISTAS.unredeemVale('${v.id}')">desfazer</button>
+                     <button type="button" style="border:none;background:transparent;font-size:0.72rem;color:var(--text-muted);cursor:pointer;text-decoration:underline;" onclick="CONQUISTAS.unredeemVale('${v.id}')">desfazer</button>
                    </div>`
                 : isReady
                   ? `<button type="button" class="btn btn-sm btn-primary" onclick="CONQUISTAS.openRedeemModal('${v.id}')">Resgatar vale 📸</button>`
@@ -587,7 +780,7 @@
             </div>
           `;
         }).join('')}</div>`
-      : `<p class="ca-set-desc" style="margin-top:8px;">Nenhum vale cadastrado ainda. Crie vales personalizados em <strong>Ajustes</strong>.</p>`;
+      : `<p class="ca-set-desc" style="margin-top:8px;">Nenhum vale cadastrado ainda. Crie em <strong>Ajustes</strong>.</p>`;
 
     mount.innerHTML = `
       <div class="ca-photo-banner">
@@ -595,18 +788,18 @@
         <span>Regra oficial das conquistas e vales: ${PHOTO_RULE}</span>
       </div>
 
-      <div class="card" style="padding:18px 20px;">
+      <div class="card">
         <div class="cal-subhead" style="margin-bottom:0;">
           <h3>🎁 Vales-recompensa</h3>
-          <button type="button" class="btn btn-sm" onclick="switchTab('settings')">Editar vales</button>
+          <button type="button" class="btn btn-sm" onclick="switchTab('settings')">Editar</button>
         </div>
         ${valesHtml}
       </div>
 
-      <div class="card" style="padding:18px 20px;">
+      <div class="card">
         <div class="cal-subhead" style="margin-bottom:0;">
           <h3>🏅 Conquistas</h3>
-          <span>${unlockedCount}/${badges.length} desbloqueadas</span>
+          <span>${unlockedCount}/${badges.length}</span>
         </div>
         <div class="ca-badges-grid">
           ${badges.map((b) => `
@@ -621,7 +814,6 @@
     `;
   }
 
-  // ---------- MODAL DE RESGATE DE VALE ----------
   function renderValeModal() {
     if (!valeModalId) { valeBackdrop.classList.remove('open'); return; }
     const v = state.rewards.vales.find((x) => x.id === valeModalId);
@@ -631,15 +823,15 @@
     valeBackdrop.innerHTML = `
       <div class="ca-modal" role="dialog" aria-modal="true">
         <div style="font-size:2.4rem;line-height:1;">🎁📸</div>
-        <h3 style="font-family:var(--font-display);font-size:1.22rem;font-weight:700;color:var(--accent);">Parabéns! Vale liberado!</h3>
+        <h3 style="font-family:var(--font-display);font-size:1.22rem;font-weight:700;color:var(--accent);">Vale liberado!</h3>
         <div style="font-size:1rem;font-weight:700;color:var(--text);">${escapeHtml(v.reward)}</div>
         <div class="ca-photo-banner" style="justify-content:center;">
           <span>📸 ${PHOTO_RULE}</span>
         </div>
-        <p style="font-size:0.8rem;color:var(--text-muted);">Mande a foto no WhatsApp para garantir o seu prêmio!</p>
+        <p style="font-size:0.82rem;color:var(--text-muted);">Mande a foto no WhatsApp para garantir o seu prêmio!</p>
         <div style="display:flex;flex-direction:column;gap:8px;">
           <button type="button" class="btn btn-primary" onclick="CONQUISTAS.shareValeProof('${v.id}')">Enviar aviso no WhatsApp</button>
-          <button type="button" class="btn" onclick="CONQUISTAS.confirmRedeem('${v.id}')">Confirmar como resgatado ✓</button>
+          <button type="button" class="btn" onclick="CONQUISTAS.confirmRedeem('${v.id}')">Confirmar resgate ✓</button>
           <button type="button" class="btn btn-ghost btn-sm" onclick="CONQUISTAS.closeRedeemModal()">Fechar</button>
         </div>
       </div>
@@ -654,22 +846,21 @@
     const hasData = (state.workouts && state.workouts.length > 0) || Object.keys(state.checkins || {}).length >= 3;
     if (!hasData) return false;
     if (!state.rewards.lastBackupAt) return Object.keys(state.checkins || {}).length >= 3;
-    const days = (now - state.rewards.lastBackupAt) / 86400000;
-    return days >= 30;
+    return (now - state.rewards.lastBackupAt) / 86400000 >= 30;
   }
 
   function renderBackupBanner() {
     if (!shouldShowBackupBanner()) return null;
     const last = state.rewards.lastBackupAt;
     const msg = last
-      ? `Faz ${Math.floor((Date.now() - last) / 86400000)} dias desde o último backup dos seus treinos.`
-      : 'Seus treinos ficam salvos só neste aparelho — que tal fazer um backup rápido?';
+      ? `Faz ${Math.floor((Date.now() - last) / 86400000)} dias desde o último backup.`
+      : 'Que tal fazer um backup rápido dos seus treinos?';
     const el = document.createElement('div');
     el.className = 'te-backup-banner';
     el.innerHTML = `
       <span>💾 ${msg}</span>
       <div class="btn-row" style="gap:6px;">
-        <button type="button" class="btn btn-sm btn-primary" onclick="CONQUISTAS.shareBackup()">Salvar / WhatsApp</button>
+        <button type="button" class="btn btn-sm btn-primary" onclick="CONQUISTAS.shareBackup()">WhatsApp</button>
         <button type="button" class="btn btn-sm" onclick="CONQUISTAS.snoozeBackup()">Depois</button>
       </div>
     `;
@@ -696,7 +887,7 @@
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 200);
     markBackupDone();
-    showToast('Arquivo de backup baixado!');
+    showToast('Backup baixado!');
   }
 
   async function copyBackup() {
@@ -704,7 +895,7 @@
     try {
       await navigator.clipboard.writeText(text);
       markBackupDone();
-      showToast('Backup completo copiado!');
+      showToast('Backup copiado!');
     } catch {
       openIOModal('export');
     }
@@ -729,15 +920,15 @@
     const encoded = encodeURIComponent(text);
     if (encoded.length <= 2800) {
       window.open(`https://wa.me/?text=${encoded}`, '_blank', 'noopener,noreferrer');
-      showToast('Abrindo WhatsApp com seu backup...');
+      showToast('Abrindo WhatsApp...');
     } else {
       try { await navigator.clipboard.writeText(text); } catch { /* ignore */ }
       downloadBackup();
-      showToast('Backup grande copiado e baixado (.txt)! Envie o arquivo no WhatsApp.');
+      showToast('Backup grande baixado (.txt) — envie no WhatsApp.');
     }
   }
 
-  // ---------- RENDERIZAÇÃO: TELA AJUSTES ----------
+  // ---------- AJUSTES ----------
   function renderSettingsPanel() {
     if (!settingsPanel) return;
     ensureRewardsState();
@@ -747,7 +938,7 @@
     const extraItems = Array.isArray(state.dailyExtraItems) ? state.dailyExtraItems : [];
     const lastBk = state.rewards.lastBackupAt
       ? `Último backup: ${new Date(state.rewards.lastBackupAt).toLocaleDateString('pt-BR')}`
-      : 'Nenhum backup registrado ainda';
+      : 'Nenhum backup ainda';
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
 
@@ -755,21 +946,21 @@
       <div class="section-head">
         <div>
           <h2>Ajustes & Guia</h2>
-          <p>Organize temas, playlist, checklist extra, vales-recompensa e backup em um só lugar.</p>
+          <p>Temas, playlist, extras diários, vales e backup em um lugar só.</p>
         </div>
       </div>
 
       <div class="ca-settings-stack">
         <div class="card ca-set-card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-            <h3>Como usar (passo a passo)</h3>
-            <button type="button" class="btn btn-sm btn-primary" onclick="CONQUISTAS.openTour(0)">Rever tour guiado</button>
+            <h3>Como usar</h3>
+            <button type="button" class="btn btn-sm btn-primary" onclick="CONQUISTAS.openTour(0)">Rever tour</button>
           </div>
           <div class="ca-guide-grid">
-            <div class="ca-guide-step"><strong>1. Montar</strong><span>Crie treinos com cores, séries e repetições em <em>Montar</em>.</span></div>
-            <div class="ca-guide-step"><strong>2. Semana</strong><span>Defina os dias de treino na sub-aba <em>3. Semana</em>.</span></div>
-            <div class="ca-guide-step"><strong>3. Treinar</strong><span>Na academia, abra <em>Treinar</em> e clique em <em>Começar treino</em>.</span></div>
-            <div class="ca-guide-step"><strong>4. Evoluir</strong><span>Veja gráficos, recordes e vales em <em>Evolução</em>.</span></div>
+            <div class="ca-guide-step"><strong>1. Treinos</strong><span>Em <em>Montar → Treinos</em>, crie ou edite suas fichas.</span></div>
+            <div class="ca-guide-step"><strong>2. Semana</strong><span>Em <em>Montar → Semana</em>, escolha qual treino vai em cada dia.</span></div>
+            <div class="ca-guide-step"><strong>3. Treinar</strong><span>Na academia, toque em <em>Começar treino</em> pra fazer 1 por vez.</span></div>
+            <div class="ca-guide-step"><strong>4. Evolução</strong><span>Confira gráficos, recordes e vales (com foto!).</span></div>
           </div>
         </div>
 
@@ -777,7 +968,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
             <div>
               <h3>🎨 Aparência & Temas</h3>
-              <p class="ca-set-desc">Escolha entre temas prontos ou monte cores, fonte e fundo do seu jeitinho.</p>
+              <p class="ca-set-desc">Troque cores, fonte e fundo do app.</p>
             </div>
             <button type="button" class="btn btn-primary" onclick="switchTab('theme')">Abrir temas</button>
           </div>
@@ -785,14 +976,14 @@
 
         <div class="card ca-set-card">
           <h3>🎵 Atalho da playlist</h3>
-          <p class="ca-set-desc">Cole o link da sua playlist no Spotify, YouTube Music ou Apple Music para abrir direto do treino.</p>
+          <p class="ca-set-desc">Cole o link do Spotify ou YouTube Music para abrir direto do treino.</p>
           <div class="ca-form-grid">
-            <input type="text" id="caPlLabel" class="input" value="${escapeHtml(cfg.playlistLabel || '')}" placeholder="Nome (ex.: Playlist treino)" maxlength="32">
-            <input type="url" id="caPlUrl" class="input" value="${escapeHtml(cfg.playlistUrl || '')}" placeholder="https://open.spotify.com/playlist/...">
+            <input type="text" id="caPlLabel" class="input" value="${escapeHtml(cfg.playlistLabel || '')}" placeholder="Nome (ex.: Treino)" maxlength="32">
+            <input type="url" id="caPlUrl" class="input" value="${escapeHtml(cfg.playlistUrl || '')}" placeholder="https://open.spotify.com/...">
           </div>
           <div class="btn-row">
-            <button type="button" class="btn btn-sm btn-primary" onclick="CONQUISTAS.savePlaylist()">Salvar playlist</button>
-            ${cfg.playlistUrl ? `<a class="btn btn-sm" href="${escapeHtml(cfg.playlistUrl)}" target="_blank" rel="noopener noreferrer">Testar link</a>` : ''}
+            <button type="button" class="btn btn-sm btn-primary" onclick="CONQUISTAS.savePlaylist()">Salvar</button>
+            ${cfg.playlistUrl ? `<a class="btn btn-sm" href="${escapeHtml(cfg.playlistUrl)}" target="_blank" rel="noopener noreferrer">Testar</a>` : ''}
             ${cfg.playlistUrl ? `<button type="button" class="btn btn-sm btn-ghost" onclick="CONQUISTAS.clearPlaylist()">Remover</button>` : ''}
           </div>
         </div>
@@ -800,10 +991,10 @@
         <div class="card ca-set-card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
             <div>
-              <h3>💧 Checklist extra diário</h3>
-              <p class="ca-set-desc">Itens rápidos na aba Treinar (cardio, água, alongamento...).</p>
+              <h3>💧 Extras do dia</h3>
+              <p class="ca-set-desc">Checklist rápido na aba Treinar (água, cardio...).</p>
             </div>
-            <label style="display:inline-flex;align-items:center;gap:7px;font-size:0.82rem;font-weight:600;cursor:pointer;">
+            <label style="display:inline-flex;align-items:center;gap:7px;font-size:0.84rem;font-weight:600;cursor:pointer;">
               <input type="checkbox" ${cfg.showDailyExtras ? 'checked' : ''} onchange="CONQUISTAS.toggleShowDailyExtras(this.checked)">
               <span>Mostrar</span>
             </label>
@@ -816,21 +1007,21 @@
               </div>
             `).join('')}
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <input type="text" id="caNewDailyItem" class="input" style="flex:1;min-width:180px;" placeholder="Novo item (ex.: Tomar creatina)" maxlength="48" onkeydown="if(event.key==='Enter') CONQUISTAS.addDailyItem()">
-            <button type="button" class="btn btn-sm btn-primary" onclick="CONQUISTAS.addDailyItem()">+ Adicionar</button>
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="caNewDailyItem" class="input" style="flex:1;min-width:0;" placeholder="Ex.: Tomar creatina" maxlength="48" onkeydown="if(event.key==='Enter') CONQUISTAS.addDailyItem()">
+            <button type="button" class="btn btn-sm btn-primary" onclick="CONQUISTAS.addDailyItem()">+ Add</button>
           </div>
         </div>
 
         <div class="card ca-set-card">
           <h3>🎁 Vales-recompensa</h3>
-          <div class="ca-photo-banner" style="font-size:0.84rem;padding:9px 13px;">
+          <div class="ca-photo-banner" style="font-size:0.82rem;padding:9px 12px;">
             <span>📸</span><span>${PHOTO_RULE}</span>
           </div>
           <div class="ca-item-list">
             ${state.rewards.vales.map((v) => `
               <div class="ca-item-row">
-                <div style="flex:1;min-width:160px;">
+                <div style="flex:1;min-width:150px;">
                   <strong>${escapeHtml(v.title)}</strong> — ${escapeHtml(v.reward)}
                   <div style="font-size:0.73rem;color:var(--text-muted);">${METRIC_LABELS[v.metric] || v.metric}: meta ${v.target}${v.redeemedAt ? ' · Resgatado' : ''}</div>
                 </div>
@@ -839,7 +1030,7 @@
             `).join('')}
           </div>
           <div class="ca-form-grid">
-            <input type="text" id="caValeTitle" class="input" placeholder="Título (ex.: 10 treinos no mês)" maxlength="38">
+            <input type="text" id="caValeTitle" class="input" placeholder="Título (ex.: 10 treinos)" maxlength="38">
             <input type="text" id="caValeReward" class="input" placeholder="Prêmio (ex.: Vale sorvete)" maxlength="90">
             <select id="caValeMetric" class="select">
               ${Object.entries(METRIC_LABELS).map(([k, lbl]) => `<option value="${k}">${lbl}</option>`).join('')}
@@ -853,16 +1044,12 @@
         </div>
 
         <div class="card ca-set-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-            <div>
-              <h3>💾 Backup & Segurança</h3>
-              <p class="ca-set-desc">${lastBk}. Recomendado fazer pelo menos 1× por mês.</p>
-            </div>
-          </div>
-          <div class="btn-row">
-            <button type="button" class="btn btn-sm btn-primary" onclick="CONQUISTAS.shareBackup()">Enviar pro WhatsApp / Compartilhar</button>
+          <h3>💾 Backup & Segurança</h3>
+          <p class="ca-set-desc">${lastBk}. Faça pelo menos 1× por mês.</p>
+          <div class="btn-row" style="flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-primary" onclick="CONQUISTAS.shareBackup()">WhatsApp / Compartilhar</button>
             <button type="button" class="btn btn-sm" onclick="CONQUISTAS.downloadBackup()">Baixar .txt</button>
-            <button type="button" class="btn btn-sm" onclick="CONQUISTAS.copyBackup()">Copiar texto</button>
+            <button type="button" class="btn btn-sm" onclick="CONQUISTAS.copyBackup()">Copiar</button>
             <button type="button" class="btn btn-sm" onclick="openIOModal('import')">Importar .txt</button>
           </div>
         </div>
@@ -870,18 +1057,18 @@
         <div class="card ca-set-card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
             <div>
-              <h3>📲 Usar como aplicativo no celular</h3>
+              <h3>📲 Usar como app</h3>
               <p class="ca-set-desc">${isStandalone
-                ? '✓ Já está aberto em modo aplicativo!'
+                ? '✓ Já está instalado!'
                 : isIOS
-                  ? 'No Safari: toque em Compartilhar → Adicionar à Tela de Início.'
+                  ? 'Safari: Compartilhar → Adicionar à Tela de Início.'
                   : 'Instale na tela inicial para abrir em tela cheia.'
               }</p>
             </div>
             ${!isStandalone && deferredInstall
-              ? `<button type="button" class="btn btn-primary" onclick="CONQUISTAS.installApp()">Instalar app</button>`
+              ? `<button type="button" class="btn btn-primary" onclick="CONQUISTAS.installApp()">Instalar</button>`
               : !isStandalone
-                ? `<span class="tag">${isIOS ? 'iPhone / iPad' : 'Menu ⋮ → Instalar'}</span>`
+                ? `<span class="tag">${isIOS ? 'iPhone' : 'Menu ⋮'}</span>`
                 : ''
             }
           </div>
@@ -894,23 +1081,23 @@
   const TOUR_STEPS = [
     {
       icon: '🗂️',
-      title: '1. Monte seus treinos',
-      text: 'Na aba Montar, siga os passos: crie seus treinos com cor, séries, repetições e descanso — e depois organize os dias da semana.'
+      title: '1. Monte sua rotina',
+      text: 'Na aba Montar, crie ou edite seus treinos em Treinos e depois coloque cada treino no seu dia em Semana.'
     },
     {
       icon: '🏋️',
-      title: '2. Na academia, abra Treinar',
-      text: 'Você vê o treino de hoje, pode clicar em Começar treino (1 exercício por vez), trocar aparelho ocupado só por hoje, calcular anilhas e usar o cronômetro.'
+      title: '2. Na academia, use Treinar',
+      text: 'Use a faixa de dias no topo, toque em Começar treino (1 exercício em tela cheia), ajuste a carga nos botões − / + e troque se o aparelho estiver ocupado.'
     },
     {
       icon: '🌿',
       title: '3. Check-in sem culpa',
-      text: 'Ao terminar, marque Fui (ou Mais leve para dias tranquilos) e registre seu humor com 1 emoji. Se faltar, dá para reorganizar a fila.'
+      text: 'Marque Fui ou Mais leve (em dias tranquilos, sem perder a sequência) e registre seu humor com 1 emoji.'
     },
     {
       icon: '🎁',
-      title: '4. Evolução, vales e Ajustes',
-      text: `Acompanhe recordes e vales em Evolução (lembrando: ${PHOTO_RULE}). Em Ajustes ficam os temas, playlist, backup no WhatsApp e o modo app.`
+      title: '4. Evolução & Vales',
+      text: `Acompanhe gráficos, recordes e vales em Evolução (regra oficial: ${PHOTO_RULE}). Em Ajustes ficam temas, playlist e backup.`
     }
   ];
 
@@ -929,13 +1116,13 @@
         <div style="display:flex;gap:8px;justify-content:center;margin-top:4px;">
           <button type="button" class="btn btn-sm" onclick="CONQUISTAS.closeTour()">${isLast ? 'Fechar' : 'Pular'}</button>
           ${tourStep > 0 ? `<button type="button" class="btn btn-sm" onclick="CONQUISTAS.stepTour(-1)">Anterior</button>` : ''}
-          <button type="button" class="btn btn-sm btn-primary" onclick="${isLast ? 'CONQUISTAS.closeTour()' : 'CONQUISTAS.stepTour(1)'}">${isLast ? 'Começar!' : 'Próximo'}</button>
+          <button type="button" class="btn btn-sm btn-primary" onclick="${isLast ? 'CONQUISTAS.closeTour()' : 'CONQUISTAS.stepTour(1)'}">${isLast ? 'Bora!' : 'Próximo'}</button>
         </div>
       </div>
     `;
   }
 
-  // ---------- WRAPPERS DE switchTab & BACKUP ----------
+  // ---------- WRAPPERS ----------
   const prevSwitchTab = window.switchTab;
   window.switchTab = function (tab) {
     if (tab === 'settings') {
@@ -951,7 +1138,7 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    if (tab === 'workouts' || tab === 'builder' || tab === 'calendar') lastBuildSubTab = tab;
+    if (tab === 'workouts' || tab === 'calendar') lastBuildSubTab = tab;
     prevSwitchTab(tab);
     updateNavUI(tab);
     if (tab === 'progress') setTimeout(renderAchievementsSection, 0);
@@ -1024,9 +1211,7 @@
         const p = line.split('|').map((s) => s.trim());
         if (p.length >= 6) {
           importedVales.push({
-            id: p[1],
-            title: p[2],
-            reward: p[3],
+            id: p[1], title: p[2], reward: p[3],
             metric: METRIC_LABELS[p[4]] ? p[4] : 'month_workouts',
             target: Math.max(1, parseInt(p[5], 10) || 1),
             redeemedAt: p[6] ? Number(p[6]) || null : null
@@ -1046,7 +1231,7 @@
       const fb = document.getElementById('importFeedback');
       if (fb) {
         fb.className = 'alert-box alert-success';
-        fb.textContent = 'Conquistas e vales importados com sucesso!';
+        fb.textContent = 'Conquistas e vales importados!';
         fb.style.display = 'block';
       }
     }
@@ -1068,16 +1253,13 @@
       state.rewards.backupSnoozeUntil = Date.now() + 7 * 86400000;
       persist();
       if (window.TREINO_EXTRAS) window.TREINO_EXTRAS.decorateTodayExtras();
-      showToast('Tudo bem! Vou te lembrar de novo em 7 dias.');
+      showToast('Lembro de novo em 7 dias!');
     },
     savePlaylist() {
       const lbl = document.getElementById('caPlLabel')?.value.trim() || 'Minha playlist';
       const rawUrl = document.getElementById('caPlUrl')?.value.trim() || '';
       const clean = window.TREINO_EXTRAS ? window.TREINO_EXTRAS.sanitizeUrl(rawUrl) : rawUrl;
-      if (rawUrl && !clean) {
-        showToast('Cole um link válido (ex.: https://open.spotify.com/...).');
-        return;
-      }
+      if (rawUrl && !clean) { showToast('Cole um link válido (https://...).'); return; }
       state.extrasConfig.playlistLabel = lbl;
       state.extrasConfig.playlistUrl = clean;
       persist();
@@ -1105,7 +1287,7 @@
       persist();
       renderSettingsPanel();
       if (window.TREINO_EXTRAS) window.TREINO_EXTRAS.decorateTodayExtras();
-      showToast('Item adicionado ao checklist!');
+      showToast('Item adicionado!');
     },
     removeDailyItem(id) {
       state.dailyExtraItems = state.dailyExtraItems.filter((it) => it.id !== id);
@@ -1118,10 +1300,7 @@
       const reward = document.getElementById('caValeReward')?.value.trim();
       const metric = document.getElementById('caValeMetric')?.value || 'month_workouts';
       const target = metric === 'minion' ? 1 : Math.max(1, parseInt(document.getElementById('caValeTarget')?.value, 10) || 1);
-      if (!title || !reward) {
-        showToast('Preencha o título e o prêmio do vale.');
-        return;
-      }
+      if (!title || !reward) { showToast('Preencha o título e o prêmio.'); return; }
       state.rewards.vales.push({ id: `v_${Date.now()}`, title, reward, metric, target, redeemedAt: null });
       persist();
       renderSettingsPanel();
@@ -1143,7 +1322,7 @@
       valeModalId = null;
       valeBackdrop.classList.remove('open');
       renderAchievementsSection();
-      showToast(`Vale resgatado! Lembrete: ${PHOTO_RULE}`);
+      showToast(`Resgatado! ${PHOTO_RULE}`);
     },
     unredeemVale(id) {
       const v = state.rewards.vales.find((x) => x.id === id);
